@@ -1,6 +1,7 @@
 import { isBackgroundImage } from './liquid-glass';
 import { isLightSurface } from './neumorphism.ts';
 import { validStatisticsDate } from './statistics.ts';
+import { restPeriodsSchema } from './rest-periods.ts';
 import { z } from 'zod';
 import type { Target } from './types.ts';
 
@@ -149,6 +150,7 @@ export const liquidGlassSchema = z.strictObject({
   backgroundBlur: z.number().int().min(0).max(40),
 });
 export const preferencesSchema = z.strictObject({
+  restPeriods: restPeriodsSchema,
   statistics: statisticsPreferencesSchema,
   neumorphism: neumorphismSchema.optional(),
   liquidGlass: liquidGlassSchema.optional(),

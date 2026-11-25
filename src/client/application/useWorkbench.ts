@@ -29,6 +29,7 @@ const initialPreferences: Preferences = {
   hiddenTasks: [],
   hiddenStatuses: [],
   showArchived: false,
+  restPeriods: [],
   dayStart: 600,
   dayEnd: 1290,
   inheritParentTags: true,

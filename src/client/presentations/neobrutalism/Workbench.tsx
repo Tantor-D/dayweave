@@ -502,6 +502,7 @@ export function WorkbenchView({ workbench }: { workbench: Workbench }) {
                       tasks={filteredTasks}
                       allTasks={workspace.tasks}
                       tags={workspace.tags}
+                      restPeriods={preferences.restPeriods}
                       dayStart={preferences.dayStart}
                       dayEnd={preferences.dayEnd}
                       dates={dates}

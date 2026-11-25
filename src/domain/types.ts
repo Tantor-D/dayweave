@@ -123,6 +123,7 @@ export interface StatisticsPreferences {
   hiddenCharts: ('trend' | 'duration' | 'first' | 'parallel' | 'tags' | 'selectedTag')[];
 }
 export interface Preferences {
+  restPeriods: import('./rest-periods.ts').RestPeriod[];
   liquidGlass?: LiquidGlassSettings;
   neumorphism?: NeumorphismSettings;
   statistics: StatisticsPreferences;

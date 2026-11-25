@@ -1,3 +1,5 @@
+import { RestPeriodSettings } from './RestPeriodSettings';
+import { restPeriodsSchema } from '../domain/rest-periods';
 import { minuteLabel, parseClock } from './time';
 import { TaskFields } from './TaskFields';
 import { taskPath } from '../domain/tree';
@@ -1228,6 +1230,7 @@ function WorkbenchSettings({
   const { controls: s } = useAppearance();
   const [start, setStart] = useState(minuteLabel(preferences.dayStart));
   const [end, setEnd] = useState(minuteLabel(preferences.dayEnd));
+  const [restPeriods, setRestPeriods] = useState(preferences.restPeriods);
   const [inherit, setInherit] = useState(preferences.inheritParentTags);
   const [autoCompleteParents, setAutoCompleteParents] = useState(preferences.autoCompleteParents);
   const [error, setError] = useState(''),
@@ -1243,11 +1246,22 @@ function WorkbenchSettings({
           setError('请输入有效的 HH:MM，结束晚于开始，最晚 24:00。');
           return;
         }
+        const rules = restPeriodsSchema.safeParse(restPeriods);
+        if (!rules.success) {
+          setError(rules.error.issues[0].message);
+          return;
+        }
         setError('');
         setBusy(true);
         try {
           if (
-            !(await update({ dayStart, dayEnd, inheritParentTags: inherit, autoCompleteParents }))
+            !(await update({
+              dayStart,
+              dayEnd,
+              restPeriods: rules.data,
+              inheritParentTags: inherit,
+              autoCompleteParents,
+            }))
           )
             setError('设置保存失败，请重试。');
         } finally {
@@ -1292,6 +1306,7 @@ function WorkbenchSettings({
       <p className={s.hint}>
         新建或更换父任务时复制标签；后续可独立修改。父任务标签变更时另行询问是否同步后代。
       </p>
+      <RestPeriodSettings rules={restPeriods} change={setRestPeriods} />
       {error && (
         <p role="alert" className={s.errorText}>
           {error}

@@ -8,6 +8,7 @@ import type { Preferences } from '../domain/types.ts';
 function normalizePreferences(value: Preferences): Preferences {
   return {
     ...value,
+    restPeriods: value.restPeriods ?? [],
     liquidGlass: { ...defaultLiquidGlass, ...value.liquidGlass },
     showUntimed: value.showUntimed ?? false,
     neumorphism: { ...defaultNeumorphism, ...value.neumorphism },

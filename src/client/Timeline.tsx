@@ -24,7 +24,9 @@ import {
 import { useAppearance } from './presentations/Appearance';
 import { ThemeCard } from './themes';
 import { type DragStart, type DragState } from './scheduleDrag';
+import { restBands, type RestPeriod } from '../domain/rest-periods';
 interface Props {
+  restPeriods: RestPeriod[];
   tasks: Task[];
   allTasks?: Task[];
   tags: Tag[];
@@ -41,6 +43,7 @@ interface Props {
 }
 export function Timeline({
   tasks,
+  restPeriods,
   allTasks = tasks,
   tags,
   dayStart,
@@ -303,6 +306,7 @@ export function Timeline({
                       style={{ height: Math.max(rowHeights[index], daySizes[index]) }}
                       {...scheduleEvents(date)}
                     >
+                      {renderRestBands(date)}
                       {all[index].map((seg) =>
                         renderSegment(
                           seg,
@@ -342,6 +346,7 @@ export function Timeline({
                   data-day-end={dayEnd}
                   {...scheduleEvents(date)}
                 >
+                  {renderRestBands(date)}
                   {all[index].map((seg) =>
                     renderSegment(
                       seg,
@@ -382,6 +387,28 @@ export function Timeline({
       )}
     </div>
   );
+  function renderRestBands(date: string) {
+    return restBands(restPeriods, date, dayStart, dayEnd).map(({ start, end }) => {
+      const offset = ((start - dayStart) / duration) * 100 + '%';
+      const size = ((end - start) / duration) * 100 + '%';
+      return (
+        <span
+          key={start}
+          aria-hidden="true"
+          data-rest-band=""
+          style={{
+            position: 'absolute',
+            pointerEvents: 'none',
+            background: 'currentColor',
+            opacity: 0.14,
+            ...(horizontal
+              ? { left: offset, width: size, top: 0, bottom: 0 }
+              : { top: offset, height: size, left: 0, right: 0 }),
+          }}
+        />
+      );
+    });
+  }
   function scheduleEvents(date: string) {
     return {
       tabIndex: 0,
