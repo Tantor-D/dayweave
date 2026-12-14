@@ -10,7 +10,11 @@ import {
   reorderActiveProjects,
 } from '../src/domain/active-projects.ts';
 import { Store } from '../src/server/store.ts';
-import { readPreferences, savePreferences } from '../src/client/preferences.ts';
+import {
+  initialPreferences,
+  readPreferences,
+  savePreferences,
+} from '../src/client/preferences.ts';
 
 const items = ['HashPhoto', 'WhirlWin', '留白工作台'].map((name, i) => ({ id: String(i), name }));
 
@@ -93,7 +97,7 @@ test('client fills missing project preferences for old GET and PATCH responses',
   globalThis.fetch = async (input) =>
     Response.json(String(input) === '/api/session' ? { token: 'test' } : { days: 3 });
   for (const prefs of [await readPreferences(), await savePreferences({ days: 3 })]) {
-    assert.deepEqual(prefs.restPeriods, []);
+    assert.deepEqual(prefs.restPeriods, initialPreferences.restPeriods);
     assert.deepEqual(prefs.activeProjects, []);
     assert.equal(prefs.activeProjectsCollapsed, false);
   }

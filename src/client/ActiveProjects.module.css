@@ -45,6 +45,10 @@
   scrollbar-width: thin;
   overflow-anchor: none;
 }
+.projects ol:last-child {
+  /* Keep space for row shadows inside the scroll area without extra card padding. */
+  margin-bottom: -6px;
+}
 .projects ol:empty {
   display: none;
 }

@@ -34,7 +34,7 @@ export function ActiveProjects({ workbench: w }: { workbench: Workbench }) {
   const gesture = useRef<Gesture | null>(null);
   const list = useRef<HTMLOListElement>(null);
   const addInput = useRef<HTMLInputElement>(null);
-  const focusAfterExpand = useRef(false);
+  const [adding, setAdding] = useState(!!draft.trim());
   const positions = useRef<Map<Element, number> | null>(null);
   const focusAfterMove = useRef<HTMLElement | null>(null);
   const full = items.length >= projectLimit;
@@ -46,12 +46,10 @@ export function ActiveProjects({ workbench: w }: { workbench: Workbench }) {
     return () => w.setProjectsEditing(false);
   }, [editingNow, w.setProjectsEditing]);
 
-  useLayoutEffect(() => {
-    if (!collapsed && focusAfterExpand.current) {
-      focusAfterExpand.current = false;
-      addInput.current?.focus();
-    }
-  }, [collapsed]);
+  function closeAdd() {
+    setDraft('');
+    setAdding(false);
+  }
 
   function rememberPositions() {
     if (!list.current || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -185,7 +183,10 @@ export function ActiveProjects({ workbench: w }: { workbench: Workbench }) {
   }, [collapsed]);
 
   function toggle() {
-    if (!collapsed) clearInteraction();
+    if (!collapsed) {
+      clearInteraction();
+      if (!draft.trim()) closeAdd();
+    }
     void w.updatePreferences({ activeProjectsCollapsed: !collapsed });
   }
 
@@ -208,19 +209,26 @@ export function ActiveProjects({ workbench: w }: { workbench: Workbench }) {
         ) : (
           <small>{items.length}</small>
         )}
-        {!full && (
-          <button
-            disabled={!preferencesLoaded}
-            aria-label="添加主项目"
-            onClick={() => {
-              if (!collapsed) return addInput.current?.focus();
-              focusAfterExpand.current = true;
-              toggle();
-            }}
-          >
-            <Plus size={16} />
-          </button>
-        )}
+        <button
+          disabled={!preferencesLoaded || full}
+          title={full ? '已达 ' + projectLimit + ' 个项目上限' : undefined}
+          aria-label="添加主项目"
+          onPointerDown={(e) => {
+            // Keep blur from closing the empty input before click can toggle it.
+            if (document.activeElement === addInput.current) e.preventDefault();
+          }}
+          onClick={() => {
+            if (!collapsed && adding) {
+              if (draft.trim()) addInput.current?.focus();
+              else closeAdd();
+              return;
+            }
+            setAdding(true);
+            if (collapsed) toggle();
+          }}
+        >
+          <Plus size={16} />
+        </button>
         <button
           disabled={!preferencesLoaded}
           aria-expanded={!collapsed}
@@ -341,10 +349,9 @@ export function ActiveProjects({ workbench: w }: { workbench: Workbench }) {
               );
             })}
           </ol>
-          {full ? (
-            <p>已记下 {projectLimit} 个项目</p>
-          ) : (
+          {adding && !full && (
             <input
+              autoFocus
               disabled={!preferencesLoaded}
               ref={addInput}
               maxLength={projectNameLimit}
@@ -352,15 +359,16 @@ export function ActiveProjects({ workbench: w }: { workbench: Workbench }) {
               placeholder="记一个并行项目，回车添加…"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
+              onBlur={() => {
+                if (!draft.trim()) closeAdd();
+              }}
               onKeyDown={(e) => {
                 if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
-                if (e.key === 'Escape') {
-                  setDraft('');
-                  e.currentTarget.blur();
-                }
+                if (e.key === 'Escape') closeAdd();
                 if (e.key === 'Enter' && draft.trim()) {
                   save([...items, { id: crypto.randomUUID(), name: draft.trim() }]);
                   setDraft('');
+                  if (items.length + 1 >= projectLimit) setAdding(false);
                   requestAnimationFrame(() => {
                     if (list.current) list.current.scrollTop = list.current.scrollHeight;
                   });
