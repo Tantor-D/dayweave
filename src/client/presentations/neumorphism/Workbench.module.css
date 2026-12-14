@@ -2372,3 +2372,49 @@
     background-position: 100% 50%;
   }
 }
+
+.projects + .sidebarHeading {
+  padding-top: 15px;
+}
+.projects {
+  border-radius: min(var(--radius), 16px);
+  background: var(--solid);
+  box-shadow: var(--neu-inset);
+}
+.projectRow {
+  border-radius: min(var(--radius), 10px);
+  background: var(--solid);
+  box-shadow: var(--neu-soft);
+}
+.projectRow[data-moving='true'] {
+  box-shadow: var(--shadow);
+}
+.projectRank {
+  border-radius: 7px;
+}
+
+@media (max-height: 840px) {
+  .projects + .sidebarHeading {
+    padding-block: 6px;
+  }
+  .projects ~ .search {
+    margin-block: 5px;
+  }
+  .projects ~ .sidebarTabs {
+    padding-bottom: 4px;
+  }
+  .projects ~ .taskListControls {
+    margin-block: 4px;
+  }
+  .projects ~ .sidebarFoot {
+    padding-block: 4px;
+    margin-block: 0;
+    gap: 2px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .projects ~ .sidebarFoot button {
+    flex-shrink: 0;
+  }
+}

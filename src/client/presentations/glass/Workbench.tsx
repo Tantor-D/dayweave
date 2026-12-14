@@ -48,6 +48,7 @@ import { addDays, today, type TaskDateFilter } from '../../time';
 import { themeStyle, ThemeContext, ThemeCard } from '../../themes';
 import s from './Workbench.module.css';
 import type { Workbench } from '../../application/useWorkbench';
+import { ActiveProjects } from '../../ActiveProjects';
 import { ThemePicker } from '../ThemePicker';
 import { NewTaskDialog } from '../../NewTaskDialog';
 const panelTitles: Record<string, string> = {
@@ -324,6 +325,7 @@ export function WorkbenchView({ workbench }: { workbench: Workbench }) {
                 panelWidth={panelWidth}
                 sidebar={
                   <aside ref={rimRef} className={s.sidebar}>
+                    <ActiveProjects workbench={workbench} />
                     <div className={s.sidebarHeading}>
                       <div>
                         <h1>

@@ -36,6 +36,8 @@ interface StoreOptions {
   now?: () => Date;
 }
 const defaults: Preferences = {
+  activeProjects: [],
+  activeProjectsCollapsed: false,
   statistics: structuredClone(defaultStatistics),
   liquidGlass: { ...defaultLiquidGlass },
   neumorphism: { ...defaultNeumorphism },
@@ -879,6 +881,8 @@ function parsePreferences(value: Record<string, unknown>): Preferences {
   )
     coded('INVALID_PREFERENCES', '状态筛选无效');
   const p = preferencesSchema.parse({
+    activeProjects: [],
+    activeProjectsCollapsed: false,
     statistics: structuredClone(defaultStatistics),
     liquidGlass: { ...defaultLiquidGlass },
     neumorphism: { ...defaultNeumorphism },

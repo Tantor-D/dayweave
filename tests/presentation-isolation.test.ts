@@ -23,6 +23,7 @@ test('presentation families never import one another; shared controls do not imp
     }
   }
   for (const file of [
+    'ActiveProjects.tsx',
     'Panels.tsx',
     'TaskFields.tsx',
     'Timeline.tsx',
@@ -44,6 +45,7 @@ test('all families supply all style slots used by shared controls', async () => 
   for (const [files, sheet] of [
     [
       [
+        'ActiveProjects',
         'Panels',
         'TaskFields',
         'Timeline',

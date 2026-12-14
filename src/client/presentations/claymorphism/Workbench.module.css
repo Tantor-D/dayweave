@@ -2266,3 +2266,49 @@
 .app .search button {
   flex-shrink: 0;
 }
+
+.projects + .sidebarHeading {
+  padding-top: 15px;
+}
+.projects {
+  border-radius: 14px;
+  background: linear-gradient(140deg, #f6ecff, #fff3f8);
+  box-shadow: var(--clay-inset);
+}
+.projectRow {
+  border-radius: 14px;
+  background: var(--solid);
+  box-shadow: var(--clay-soft);
+}
+.projectRow[data-moving='true'] {
+  box-shadow: var(--clay-button);
+}
+.projectRank {
+  border-radius: 50%;
+}
+
+@media (max-height: 840px) {
+  .projects + .sidebarHeading {
+    padding-block: 6px;
+  }
+  .projects ~ .search {
+    margin-block: 5px;
+  }
+  .projects ~ .sidebarTabs {
+    padding-bottom: 4px;
+  }
+  .projects ~ .taskListControls {
+    margin-block: 4px;
+  }
+  .projects ~ .sidebarFoot {
+    padding-block: 4px;
+    margin-block: 0;
+    gap: 2px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .projects ~ .sidebarFoot button {
+    flex-shrink: 0;
+  }
+}

@@ -1,3 +1,5 @@
+import { idSchema } from './id.ts';
+import { activeProjectsSchema } from './active-projects.ts';
 import { isBackgroundImage } from './liquid-glass';
 import { isLightSurface } from './neumorphism.ts';
 import { validStatisticsDate } from './statistics.ts';
@@ -5,7 +7,7 @@ import { restPeriodsSchema } from './rest-periods.ts';
 import { z } from 'zod';
 import type { Target } from './types.ts';
 
-export const idSchema = z.string().regex(/^[A-Za-z0-9_-]{1,120}$/);
+export { idSchema };
 export const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const instant = z.iso.datetime({ offset: true });
 const title = z.string().min(1).max(1000);
@@ -150,10 +152,12 @@ export const liquidGlassSchema = z.strictObject({
   backgroundBlur: z.number().int().min(0).max(40),
 });
 export const preferencesSchema = z.strictObject({
-  restPeriods: restPeriodsSchema,
+  activeProjects: activeProjectsSchema,
+  activeProjectsCollapsed: z.boolean(),
   statistics: statisticsPreferencesSchema,
   neumorphism: neumorphismSchema.optional(),
   liquidGlass: liquidGlassSchema.optional(),
+  restPeriods: restPeriodsSchema,
   theme: z.enum([
     'glass-light',
     'glass-dark',

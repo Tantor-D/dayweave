@@ -17,6 +17,8 @@ import { api, commit, readWorkspace } from '../api';
 import { useScheduleDrag } from '../scheduleDrag';
 import { atMinute, datesFrom, filterDates, today, matchesSidebarDate, type TaskDateFilter } from '../time';
 const initialPreferences: Preferences = {
+  activeProjects: [],
+  activeProjectsCollapsed: false,
   liquidGlass: { ...defaultLiquidGlass },
   neumorphism: { ...defaultNeumorphism },
   statistics: structuredClone(defaultStatistics),
@@ -45,6 +47,9 @@ type Panel =
   | 'organization'
   | 'proposals';
 export function useWorkbench() {
+  const [projectsEditing, setProjectsEditing] = useState(false);
+  const preferenceSequence = useRef(0);
+  const preferenceQueue = useRef(Promise.resolve(initialPreferences));
   const [weekView, setWeekView] = useState(false);
   const [todoEditing, setTodoEditing] = useState(false);
   const [statisticsEditing, setStatisticsEditing] = useState(false);
@@ -107,7 +112,11 @@ export function useWorkbench() {
     };
     void sync();
     void readPreferences()
-      .then(setPreferences)
+      .then((loaded) => {
+        if (cancelled || preferenceSequence.current) return;
+        preferenceQueue.current = Promise.resolve(loaded);
+        setPreferences(loaded);
+      })
       .catch((e) => notify(e.message, true));
     const interval = setInterval(() => void sync(), 5000);
     return () => {
@@ -193,13 +202,19 @@ export function useWorkbench() {
     [refresh, notify],
   );
   const updatePreferences = async (patch: Partial<Preferences>) => {
-    const before = preferencesRef.current;
-    if (!patch.theme) setPreferences({ ...before, ...patch });
+    const sequence = ++preferenceSequence.current;
+    if (!patch.theme) setPreferences((current) => ({ ...current, ...patch }));
+    // Keep writes ordered on disk and roll back to the last successful response on failure.
+    const previous = preferenceQueue.current;
+    const request = previous.then(() => savePreferences(patch));
+    preferenceQueue.current = request.catch(() => previous);
     try {
-      setPreferences(await savePreferences(patch));
+      const saved = await request;
+      if (sequence === preferenceSequence.current) setPreferences(saved);
       return true;
     } catch (e) {
-      setPreferences(before);
+      const saved = await previous;
+      if (sequence === preferenceSequence.current) setPreferences(saved);
       notify((e as Error).message, true);
       return false;
     }
@@ -302,6 +317,8 @@ export function useWorkbench() {
     );
   };
   return {
+    projectsEditing,
+    setProjectsEditing,
     todoEditing,
     setTodoEditing,
     statisticsEditing,

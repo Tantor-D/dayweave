@@ -32,6 +32,7 @@ export function NeumorphismDrawer({
   }, [open]);
   const locked =
     w.statisticsEditing ||
+    w.projectsEditing ||
     w.todoEditing ||
     w.busy ||
     !!w.panel ||

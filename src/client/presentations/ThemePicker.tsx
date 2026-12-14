@@ -14,6 +14,7 @@ export function ThemePicker({
     extraLocked ||
     saving ||
     w.statisticsEditing ||
+    w.projectsEditing ||
     w.todoEditing ||
     w.busy ||
     !!w.panel ||

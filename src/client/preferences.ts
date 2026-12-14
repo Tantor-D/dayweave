@@ -8,10 +8,12 @@ import type { Preferences } from '../domain/types.ts';
 function normalizePreferences(value: Preferences): Preferences {
   return {
     ...value,
-    restPeriods: value.restPeriods ?? [],
+    activeProjects: value.activeProjects ?? [],
+    activeProjectsCollapsed: value.activeProjectsCollapsed ?? false,
     liquidGlass: { ...defaultLiquidGlass, ...value.liquidGlass },
     showUntimed: value.showUntimed ?? false,
     neumorphism: { ...defaultNeumorphism, ...value.neumorphism },
+    restPeriods: value.restPeriods ?? [],
     autoCompleteParents: value.autoCompleteParents ?? true,
     statistics: value.statistics ?? structuredClone(defaultStatistics),
   };

@@ -1,3 +1,4 @@
+import type { ActiveProject } from './active-projects.ts';
 import type { LiquidGlassSettings } from './liquid-glass';
 import type { NeumorphismSettings } from './neumorphism';
 export type Source = 'user' | 'web_ai' | 'harness' | 'external';
@@ -123,10 +124,12 @@ export interface StatisticsPreferences {
   hiddenCharts: ('trend' | 'duration' | 'first' | 'parallel' | 'tags' | 'selectedTag')[];
 }
 export interface Preferences {
-  restPeriods: import('./rest-periods.ts').RestPeriod[];
+  activeProjects: ActiveProject[];
+  activeProjectsCollapsed: boolean;
   liquidGlass?: LiquidGlassSettings;
   neumorphism?: NeumorphismSettings;
   statistics: StatisticsPreferences;
+  restPeriods: import('./rest-periods.ts').RestPeriod[];
   theme:
     | 'glass-light'
     | 'glass-dark'

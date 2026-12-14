@@ -2297,3 +2297,59 @@
     backdrop-filter: none;
   }
 }
+
+.projects + .sidebarHeading {
+  padding-top: 15px;
+}
+.projects {
+  border-radius: 16px;
+  border: 1px solid var(--glass-edge);
+  background: color-mix(in srgb, var(--solid) 64%, transparent);
+  backdrop-filter: blur(14px) saturate(125%);
+  box-shadow: inset 0 1px var(--glass-edge);
+}
+.projectRow {
+  border-radius: 9px;
+  background: var(--card);
+  border: 1px solid var(--glass-edge);
+  box-shadow: 0 2px 5px #1225420a;
+}
+.projectRow[data-moving='true'] {
+  background: var(--solid);
+  box-shadow: 0 5px 14px #12254238;
+}
+.projectRank {
+  border-radius: 6px;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .projects {
+    background: var(--solid);
+    backdrop-filter: none;
+  }
+}
+
+@media (max-height: 840px) {
+  .projects + .sidebarHeading {
+    padding-block: 6px;
+  }
+  .projects ~ .search {
+    margin-block: 5px;
+  }
+  .projects ~ .sidebarTabs {
+    padding-bottom: 4px;
+  }
+  .projects ~ .taskListControls {
+    margin-block: 4px;
+  }
+  .projects ~ .sidebarFoot {
+    padding-block: 4px;
+    margin-block: 0;
+    gap: 2px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .projects ~ .sidebarFoot button {
+    flex-shrink: 0;
+  }
+}

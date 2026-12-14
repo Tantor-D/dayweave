@@ -2180,3 +2180,56 @@
 .app .search button {
   flex-shrink: 0;
 }
+
+.projects + .sidebarHeading {
+  padding-top: 15px;
+}
+.projects {
+  border-radius: 3px;
+  border: 2px solid var(--line);
+  background: #ffe0f7;
+  margin-bottom: 12px;
+}
+.projectRow {
+  border-radius: 3px;
+  border: 2px solid var(--line);
+  background: var(--solid);
+}
+.projectRow:hover,
+.projectRow[data-moving='true'] {
+  box-shadow: 2px 2px 0 #181818;
+}
+.projectRank {
+  border-radius: 3px;
+}
+.projectRow .projectRank[data-first='true'] {
+  background: #ffc900;
+  color: var(--text);
+  outline: 1px solid var(--line);
+}
+
+@media (max-height: 840px) {
+  .projects + .sidebarHeading {
+    padding-block: 6px;
+  }
+  .projects ~ .search {
+    margin-block: 5px;
+  }
+  .projects ~ .sidebarTabs {
+    padding-bottom: 4px;
+  }
+  .projects ~ .taskListControls {
+    margin-block: 4px;
+  }
+  .projects ~ .sidebarFoot {
+    padding-block: 4px;
+    margin-block: 0;
+    gap: 2px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .projects ~ .sidebarFoot button {
+    flex-shrink: 0;
+  }
+}
