@@ -28,8 +28,7 @@ interface Gesture {
 export function ActiveProjects({ workbench: w }: { workbench: Workbench }) {
   const { controls: s } = useAppearance();
   const { activeProjects: items, activeProjectsCollapsed: collapsed } = w.preferences;
-  const [draft, setDraft] = useState('');
-  const [focused, setFocused] = useState(false);
+  const { projectDraft: draft, setProjectDraft: setDraft, preferencesLoaded } = w;
   const [editing, setEditing] = useState<ActiveProject>();
   const [drag, setDrag] = useState<{ id: string; delta: number; to: number }>();
   const gesture = useRef<Gesture | null>(null);
@@ -40,7 +39,7 @@ export function ActiveProjects({ workbench: w }: { workbench: Workbench }) {
   const focusAfterMove = useRef<HTMLElement | null>(null);
   const full = items.length >= projectLimit;
   const preview = drag ? reorderActiveProjects(items, drag.id, drag.to) : items;
-  const editingNow = !!editing || !!drag || (focused && !!draft);
+  const editingNow = !!editing || !!drag || !!draft.trim();
 
   useLayoutEffect(() => {
     w.setProjectsEditing(editingNow);
@@ -102,7 +101,7 @@ export function ActiveProjects({ workbench: w }: { workbench: Workbench }) {
   }, []);
 
   function save(next: ActiveProject[]) {
-    if (next !== items) void w.updatePreferences({ activeProjects: next });
+    if (preferencesLoaded && next !== items) void w.updatePreferences({ activeProjects: next });
   }
   function rename() {
     const name = editing?.name.trim();
@@ -113,6 +112,7 @@ export function ActiveProjects({ workbench: w }: { workbench: Workbench }) {
   function begin(e: PointerEvent<HTMLLIElement>, from: number) {
     const target = (e.target as Element).closest('button,input');
     if (
+      !preferencesLoaded ||
       !e.isPrimary ||
       e.button !== 0 ||
       gesture.current ||
@@ -176,7 +176,16 @@ export function ActiveProjects({ workbench: w }: { workbench: Workbench }) {
     gesture.current = null;
     setDrag(undefined);
   }
+  function clearInteraction() {
+    cancel();
+    setEditing(undefined);
+  }
+  useEffect(() => {
+    if (collapsed) clearInteraction();
+  }, [collapsed]);
+
   function toggle() {
+    if (!collapsed) clearInteraction();
     void w.updatePreferences({ activeProjectsCollapsed: !collapsed });
   }
 
@@ -186,7 +195,12 @@ export function ActiveProjects({ workbench: w }: { workbench: Workbench }) {
         <strong>当前主项目</strong>
         {collapsed && items.length > 0 ? (
           <>
-            <button className={layout.summary} title={items[0].name} onClick={toggle}>
+            <button
+              disabled={!preferencesLoaded}
+              className={layout.summary}
+              title={items[0].name}
+              onClick={toggle}
+            >
               #1 {items[0].name}
             </button>
             {items.length > 1 && <small>+{items.length - 1}</small>}
@@ -196,6 +210,7 @@ export function ActiveProjects({ workbench: w }: { workbench: Workbench }) {
         )}
         {!full && (
           <button
+            disabled={!preferencesLoaded}
             aria-label="添加主项目"
             onClick={() => {
               if (!collapsed) return addInput.current?.focus();
@@ -207,6 +222,7 @@ export function ActiveProjects({ workbench: w }: { workbench: Workbench }) {
           </button>
         )}
         <button
+          disabled={!preferencesLoaded}
           aria-expanded={!collapsed}
           aria-label={collapsed ? '展开当前主项目' : '折叠当前主项目'}
           onClick={toggle}
@@ -259,6 +275,7 @@ export function ActiveProjects({ workbench: w }: { workbench: Workbench }) {
                   }}
                 >
                   <button
+                    disabled={!preferencesLoaded}
                     data-move="handle"
                     aria-label={'排序项目 ' + item.name}
                     title="拖动排序，或用 ↑ ↓ 移动"
@@ -270,6 +287,7 @@ export function ActiveProjects({ workbench: w }: { workbench: Workbench }) {
                   </span>
                   {editing?.id === item.id ? (
                     <input
+                      disabled={!preferencesLoaded}
                       autoFocus
                       aria-label="编辑项目名"
                       maxLength={projectNameLimit}
@@ -278,13 +296,14 @@ export function ActiveProjects({ workbench: w }: { workbench: Workbench }) {
                       onChange={(e) => setEditing({ ...editing, name: e.target.value })}
                       onBlur={rename}
                       onKeyDown={(e) => {
-                        if (e.nativeEvent.isComposing) return;
+                        if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
                         if (e.key === 'Escape') setEditing(undefined);
                         if (e.key === 'Enter') e.currentTarget.blur();
                       }}
                     />
                   ) : (
                     <button
+                      disabled={!preferencesLoaded}
                       data-move="name"
                       title={item.name}
                       onClick={(e) => {
@@ -296,6 +315,7 @@ export function ActiveProjects({ workbench: w }: { workbench: Workbench }) {
                   )}
                   {rank > 1 && (
                     <button
+                      disabled={!preferencesLoaded}
                       data-action
                       aria-label={'置顶项目 ' + item.name}
                       title="置顶"
@@ -309,6 +329,7 @@ export function ActiveProjects({ workbench: w }: { workbench: Workbench }) {
                     </button>
                   )}
                   <button
+                    disabled={!preferencesLoaded}
                     data-action
                     aria-label={'移除项目 ' + item.name}
                     title="移除"
@@ -324,16 +345,15 @@ export function ActiveProjects({ workbench: w }: { workbench: Workbench }) {
             <p>已记下 {projectLimit} 个项目</p>
           ) : (
             <input
+              disabled={!preferencesLoaded}
               ref={addInput}
               maxLength={projectNameLimit}
               aria-label="新项目名"
               placeholder="记一个并行项目，回车添加…"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              onFocus={() => setFocused(true)}
-              onBlur={() => setFocused(false)}
               onKeyDown={(e) => {
-                if (e.nativeEvent.isComposing) return;
+                if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
                 if (e.key === 'Escape') {
                   setDraft('');
                   e.currentTarget.blur();

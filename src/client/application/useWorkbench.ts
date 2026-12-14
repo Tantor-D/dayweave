@@ -1,4 +1,3 @@
-import { defaultLiquidGlass } from '../../domain/liquid-glass';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   Operation,
@@ -8,35 +7,12 @@ import type {
   Snapshot,
   Workspace,
 } from '../../domain/types';
-import { defaultNeumorphism } from '../../domain/neumorphism';
-import { defaultStatistics } from '../../domain/statistics';
 import { ancestors, taskPath } from '../../domain/tree';
 import type { TagConfirmation } from '../TagPropagationDialog';
-import { readPreferences, savePreferences } from '../preferences';
+import { createPreferenceQueue, initialPreferences } from '../preferences';
 import { api, commit, readWorkspace } from '../api';
 import { useScheduleDrag } from '../scheduleDrag';
 import { atMinute, datesFrom, filterDates, today, matchesSidebarDate, type TaskDateFilter } from '../time';
-const initialPreferences: Preferences = {
-  activeProjects: [],
-  activeProjectsCollapsed: false,
-  liquidGlass: { ...defaultLiquidGlass },
-  neumorphism: { ...defaultNeumorphism },
-  statistics: structuredClone(defaultStatistics),
-  theme: 'neumorphism-light',
-  days: 1,
-  orientation: 'vertical',
-  showUntimed: false,
-  panelWidth: 352.734375,
-  hiddenTags: [],
-  hiddenTasks: [],
-  hiddenStatuses: [],
-  showArchived: false,
-  restPeriods: [],
-  dayStart: 600,
-  dayEnd: 1290,
-  inheritParentTags: true,
-  autoCompleteParents: false,
-};
 type Panel =
   | 'task'
   | 'background'
@@ -48,8 +24,8 @@ type Panel =
   | 'proposals';
 export function useWorkbench() {
   const [projectsEditing, setProjectsEditing] = useState(false);
-  const preferenceSequence = useRef(0);
-  const preferenceQueue = useRef(Promise.resolve(initialPreferences));
+  const [projectDraft, setProjectDraft] = useState('');
+  const [preferencesLoaded, setPreferencesLoaded] = useState(false);
   const [weekView, setWeekView] = useState(false);
   const [todoEditing, setTodoEditing] = useState(false);
   const [statisticsEditing, setStatisticsEditing] = useState(false);
@@ -79,6 +55,15 @@ export function useWorkbench() {
     clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(undefined), error ? 10000 : 3500);
   }, []);
+  const [preferenceQueue] = useState(() =>
+    createPreferenceQueue(
+      (value, loaded) => {
+        setPreferences(value);
+        setPreferencesLoaded(loaded);
+      },
+      (error) => notify(error.message, true),
+    ),
+  );
   const refresh = useCallback(async () => {
     try {
       const [work, props] = await Promise.all([readWorkspace(), api<Proposal[]>('/proposals')]);
@@ -86,11 +71,12 @@ export function useWorkbench() {
       setProposals(props);
       setConnected(true);
       setBootError('');
+      void preferenceQueue.load();
     } catch (e) {
       setConnected(false);
       if (!snapshotRef.current) setBootError((e as Error).message);
     }
-  }, []);
+  }, [preferenceQueue]);
   useEffect(() => {
     let cancelled = false;
     let events: EventSource | undefined;
@@ -110,14 +96,8 @@ export function useWorkbench() {
       await refresh();
       if (!cancelled && (!events || events.readyState === EventSource.CLOSED)) openEvents();
     };
+    void preferenceQueue.load();
     void sync();
-    void readPreferences()
-      .then((loaded) => {
-        if (cancelled || preferenceSequence.current) return;
-        preferenceQueue.current = Promise.resolve(loaded);
-        setPreferences(loaded);
-      })
-      .catch((e) => notify(e.message, true));
     const interval = setInterval(() => void sync(), 5000);
     return () => {
       cancelled = true;
@@ -125,7 +105,7 @@ export function useWorkbench() {
       clearInterval(interval);
       clearTimeout(toastTimer.current);
     };
-  }, [refresh, notify]);
+  }, [refresh, preferenceQueue]);
   const save = useCallback(
     async (
       operations: Operation[],
@@ -201,24 +181,7 @@ export function useWorkbench() {
     },
     [refresh, notify],
   );
-  const updatePreferences = async (patch: Partial<Preferences>) => {
-    const sequence = ++preferenceSequence.current;
-    if (!patch.theme) setPreferences((current) => ({ ...current, ...patch }));
-    // Keep writes ordered on disk and roll back to the last successful response on failure.
-    const previous = preferenceQueue.current;
-    const request = previous.then(() => savePreferences(patch));
-    preferenceQueue.current = request.catch(() => previous);
-    try {
-      const saved = await request;
-      if (sequence === preferenceSequence.current) setPreferences(saved);
-      return true;
-    } catch (e) {
-      const saved = await previous;
-      if (sequence === preferenceSequence.current) setPreferences(saved);
-      notify((e as Error).message, true);
-      return false;
-    }
-  };
+  const updatePreferences = preferenceQueue.update;
   const showDaysFromToday = async (days: Preferences['days']) => {
     if (await updatePreferences({ days })) {
       setDate(today());
@@ -317,6 +280,9 @@ export function useWorkbench() {
     );
   };
   return {
+    projectDraft,
+    setProjectDraft,
+    preferencesLoaded,
     projectsEditing,
     setProjectsEditing,
     todoEditing,
