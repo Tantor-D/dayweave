@@ -2314,6 +2314,9 @@
   border: 1px solid var(--glass-edge);
   box-shadow: 0 2px 5px #1225420a;
 }
+.projectRow:hover {
+  border-color: color-mix(in srgb, var(--accent) 36%, var(--glass-edge));
+}
 .projectRow[data-moving='true'] {
   background: var(--solid);
   box-shadow: 0 5px 14px #12254238;

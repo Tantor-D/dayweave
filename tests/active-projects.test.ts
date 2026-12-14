@@ -58,6 +58,14 @@ test('store upgrades legacy preferences and preserves projects across unrelated 
   const { activeProjects, activeProjectsCollapsed, ...legacy } = await store.getPreferences();
   assert.deepEqual(activeProjects, []);
   assert.equal(activeProjectsCollapsed, false);
+  legacy.restPeriods = [
+    {
+      id: crypto.randomUUID(),
+      name: '午休',
+      hours: { start: '12:30', end: '14:00' },
+      schedule: { kind: 'once', date: '2026-12-14' },
+    },
+  ];
   await writeFile(file, JSON.stringify(legacy));
   assert.deepEqual(await store.getPreferences(), {
     ...legacy,
@@ -68,6 +76,7 @@ test('store upgrades legacy preferences and preserves projects across unrelated 
     activeProjects: items,
     activeProjectsCollapsed: true,
   });
+  assert.deepEqual(saved.restPeriods, legacy.restPeriods);
   await store.updatePreferences({ days: 3 });
   await assert.rejects(store.updatePreferences({ activeProjects: [...items, items[0]] }));
   await store.close();
@@ -84,6 +93,7 @@ test('client fills missing project preferences for old GET and PATCH responses',
   globalThis.fetch = async (input) =>
     Response.json(String(input) === '/api/session' ? { token: 'test' } : { days: 3 });
   for (const prefs of [await readPreferences(), await savePreferences({ days: 3 })]) {
+    assert.deepEqual(prefs.restPeriods, []);
     assert.deepEqual(prefs.activeProjects, []);
     assert.equal(prefs.activeProjectsCollapsed, false);
   }

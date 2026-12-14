@@ -13,15 +13,14 @@
   gap: 3px;
 }
 .projects header {
-  padding: 0 2px;
+  padding: 0;
   gap: 6px;
   white-space: nowrap;
 }
-.projects header span {
-  color: var(--accent);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-weight: 600;
+.projects header,
+.projects > input {
+  box-sizing: border-box;
+  width: 100%;
 }
 .projects small {
   color: var(--muted);
@@ -38,8 +37,8 @@
   flex-direction: column;
   gap: 5px;
   max-height: 184px;
-  padding: 4px;
-  margin: 2px -2px;
+  padding: 4px 8px 6px;
+  margin: 2px -8px 0;
   list-style: none;
   overflow: hidden auto;
   overscroll-behavior: contain;
@@ -51,6 +50,8 @@
 }
 .projects li {
   position: relative;
+  box-sizing: border-box;
+  width: 100cqi;
   height: 31px;
   flex: none;
   padding: 0 3px;
@@ -79,6 +80,7 @@
   box-shadow: none;
   color: var(--muted);
   border: 0;
+  border-radius: 6px;
   background: transparent;
   transform: none;
 }
@@ -87,28 +89,46 @@
   outline-offset: -2px;
 }
 .projects.projects button:hover:not(:disabled) {
-  color: var(--text);
-  background: var(--accent-soft);
   transform: none;
   box-shadow: none;
+}
+.projects.projects button:has(svg):hover:not(:disabled) {
+  color: var(--text);
+  background: var(--accent-soft);
 }
 .projects.projects button[data-move='handle'] {
   cursor: grab;
   width: 18px;
 }
+.projects.projects button.summary,
 .projects.projects button[data-move='name'] {
   display: block;
   flex: 1;
   min-width: 0;
-  padding: 0 4px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   text-align: left;
-  color: var(--text);
-  font-size: 13px;
   font-weight: 500;
+  font-size: 13px;
+}
+.projects.projects button.summary {
+  color: var(--accent);
+  font-weight: 600;
+}
+.projects.projects button.summary:hover:not(:disabled) {
+  text-decoration: underline;
+  background: transparent;
+}
+.projects.projects button[data-move='name'],
+.projects.projects button[data-move='name']:hover:not(:disabled) {
+  padding: 0 4px;
+  background: transparent;
+  color: var(--text);
   cursor: text;
+}
+.projects.projects [data-first='true'] + button[data-move='name'] {
+  font-weight: 600;
 }
 .projects.projects input:not([type='checkbox']) {
   min-width: 0;
@@ -143,8 +163,8 @@
   }
 }
 @container (max-width:245px) {
-  .projects header:has(span) strong {
-    display: none;
+  .projects header strong {
+    font-size: 12px;
   }
   .projects header {
     gap: 3px;

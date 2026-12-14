@@ -2280,6 +2280,9 @@
   background: var(--solid);
   box-shadow: var(--clay-soft);
 }
+.projectRow:hover {
+  background: color-mix(in srgb, var(--solid) 95%, var(--accent));
+}
 .projectRow[data-moving='true'] {
   box-shadow: var(--clay-button);
 }

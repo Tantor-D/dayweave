@@ -35,6 +35,7 @@ export function ActiveProjects({ workbench: w }: { workbench: Workbench }) {
   const gesture = useRef<Gesture | null>(null);
   const list = useRef<HTMLOListElement>(null);
   const addInput = useRef<HTMLInputElement>(null);
+  const focusAfterExpand = useRef(false);
   const positions = useRef<Map<Element, number> | null>(null);
   const focusAfterMove = useRef<HTMLElement | null>(null);
   const full = items.length >= projectLimit;
@@ -45,6 +46,13 @@ export function ActiveProjects({ workbench: w }: { workbench: Workbench }) {
     w.setProjectsEditing(editingNow);
     return () => w.setProjectsEditing(false);
   }, [editingNow, w.setProjectsEditing]);
+
+  useLayoutEffect(() => {
+    if (!collapsed && focusAfterExpand.current) {
+      focusAfterExpand.current = false;
+      addInput.current?.focus();
+    }
+  }, [collapsed]);
 
   function rememberPositions() {
     if (!list.current || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -176,10 +184,25 @@ export function ActiveProjects({ workbench: w }: { workbench: Workbench }) {
     <section className={[s.projects, layout.projects].join(' ')} aria-label="当前主项目">
       <header>
         <strong>当前主项目</strong>
-        {collapsed && items.length > 0 && <span title={items[0].name}>#1 {items[0].name}</span>}
-        <small>{collapsed ? '· 共 ' + items.length + ' 项' : items.length}</small>
-        {!collapsed && !full && (
-          <button aria-label="添加主项目" onClick={() => addInput.current?.focus()}>
+        {collapsed && items.length > 0 ? (
+          <>
+            <button className={layout.summary} title={items[0].name} onClick={toggle}>
+              #1 {items[0].name}
+            </button>
+            {items.length > 1 && <small>+{items.length - 1}</small>}
+          </>
+        ) : (
+          <small>{items.length}</small>
+        )}
+        {!full && (
+          <button
+            aria-label="添加主项目"
+            onClick={() => {
+              if (!collapsed) return addInput.current?.focus();
+              focusAfterExpand.current = true;
+              toggle();
+            }}
+          >
             <Plus size={16} />
           </button>
         )}
