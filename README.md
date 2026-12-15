@@ -10,7 +10,7 @@
 
 支持 **柔光拟态、黏土拟态、新粗野主义、晨光玻璃、夜色玻璃** 五种主题，覆盖柔和立体、鲜明色块与深浅玻璃等不同风格。各风格拥有自己的材质与布局，共用同一份任务、标签和排期，可以按喜好随时选择。
 
-[开始使用](#开始使用) · [支持的主题](#支持的主题) · [待办与统计](#待办与统计) · [使用指南](docs/USER-GUIDE.md) · [AI 协作指南](docs/AI-USAGE.md)
+[开始使用](#开始使用) · [支持的主题](#支持的主题) · [待办与统计](#待办与统计) · [AI 工作回顾](#ai-工作回顾) · [使用指南](docs/USER-GUIDE.md) · [AI 协作指南](docs/AI-USAGE.md)
 
 ![柔光拟态主题：晨光暖白底色、凸起任务卡片与内凹控件](docs/images/workbench-neumorphism.png)
 
@@ -70,6 +70,12 @@
 | --- | --- |
 | [![柔光拟态待办页：按日期分组的任务、过期事项与未分配日期的任务树](docs/images/todo-neumorphism.png)](docs/images/todo-neumorphism.png) | [![柔光拟态统计页：长期模拟数据的近 30 天投入概览、每日趋势与标签分布](docs/images/statistics-neumorphism.png)](docs/images/statistics-neumorphism.png) |
 
+## AI 工作回顾
+
+在工作台打开「AI 活动」，就能把日程和归档中的项目活动放在同一条时间轴上。点击彩条进入当天的「AI 工作回顾」，按项目、会话或设备分行查看，也可以通过搜索回放一段对话。活动记录不改变任务状态或计划统计。
+
+「增量同步」会读取本机和已启用的 SSH 设备。工作台启动和浏览记录时不会自动采集。归档可能包含私人对话、文件路径和工具输出，请妥善保管。详见[同步、迁移与备份](docs/USER-GUIDE.md#ai-工作回顾)。
+
 ## 纯文件化，你的数据就在文件夹里
 
 任务、背景、日记和修改历史都以本机文件保存。无需安装数据库，也无需注册工作台云端账户；离开界面，你仍然可以用文本编辑器阅读自己的内容。
@@ -78,6 +84,7 @@
 data/
 ├── workspace.json       任务、标签与时间安排
 ├── preferences.json     你的界面偏好
+├── agent-flow/         AI 会话归档、索引与设备配置
 ├── ai/
 │   ├── long-term.md      长期背景
 │   └── short-term.md     近期安排
@@ -115,7 +122,7 @@ flowchart LR
 
 ## 开始使用
 
-准备 Node.js **22.12 或更新版本**与 npm，在项目目录运行：
+准备 Node.js **22.24 或更新版本**与 npm，在项目目录运行：
 
 ```sh
 npm ci
@@ -162,3 +169,5 @@ v0.10.0 / liquid-glass-theme：[功能计划](docs/plans/v0.10.0_liquid-glass-th
 「自定义 → 面板材质」可选择柔白玻璃或清透玻璃。清透保留背景颜色与纹理，背景图片模糊仍单独控制；切换先预览，保存后保留，旧配置默认柔白。
 
 v0.11.0 / rest-periods：[功能计划](docs/plans/v0.11.0_rest-periods_functional-plan.md) · [技术方案](docs/plans/v0.11.0_rest-periods_technical-plan.md)。在「设置 → 休息时段」添加每周或单日色带。每周规则可为指定日期跳过或调整时间，编辑后点击「保存工作台设置」。
+
+v0.12.0 / agent-flow：[功能计划](docs/plans/v0.12.0_agent-flow_functional-plan.md) · [技术方案](docs/plans/v0.12.0_agent-flow_technical-plan.md)。新增 AI 工作回顾与日程活动对照。

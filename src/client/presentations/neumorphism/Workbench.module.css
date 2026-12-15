@@ -2421,3 +2421,20 @@
     flex-shrink: 0;
   }
 }
+
+/* Let the extra activity controls wrap when the board is narrow. */
+.viewToolbar {
+  flex-wrap: wrap;
+}
+.viewActions {
+  flex-wrap: wrap;
+}
+@media (max-width: 950px) {
+  .headerActions {
+    min-width: 0;
+    overflow-x: auto;
+  }
+  .headerActions > * {
+    flex-shrink: 0;
+  }
+}

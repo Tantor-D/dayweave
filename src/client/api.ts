@@ -25,13 +25,16 @@ export async function api<T>(
         throw e;
       });
   await session;
+  const upload = body instanceof File;
   const response = await fetch(`/api${path}`, {
     method,
     headers: {
       'x-workbench-token': token,
-      ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+      ...(body === undefined
+        ? {}
+        : { 'content-type': upload ? 'application/zstd' : 'application/json' }),
     },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined ? undefined : upload ? body : JSON.stringify(body),
   });
   if (response.status === 401 && retry) {
     session = undefined;
@@ -39,7 +42,12 @@ export async function api<T>(
     return api<T>(path, body, method, false);
   }
   const value = await response.json();
-  if (!response.ok) throw new Error(value.error?.message ?? `请求失败 (${response.status})`);
+  if (!response.ok)
+    throw new Error(
+      value.error?.message ??
+        (typeof value.error === 'string' ? value.error : undefined) ??
+        `请求失败 (${response.status})`,
+    );
   return value as T;
 }
 export async function commit(

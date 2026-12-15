@@ -1,0 +1,119 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  segments,
+  summarize,
+  clip,
+  matches,
+  classify,
+  values,
+  type Activity,
+} from '../src/agent-flow/shared/activity.js';
+const row = (projectId: string, startMs: number, endMs: number) =>
+  ({ projectId, startMs, endMs, durationMs: endMs - startMs }) as Activity;
+test('overview collapses concurrent sessions, retains gaps and splits at project boundaries', () => {
+  const rows = [
+    row('A', 0, 9),
+    row('A', 1, 3),
+    row('A', 6, 10),
+    row('B', 8, 11),
+    row('A', 13, 14),
+    row('A', 14, 15),
+  ];
+  assert.deepEqual(segments(rows), [
+    { startMs: 0, endMs: 8, ids: ['A'] },
+    { startMs: 8, endMs: 10, ids: ['A', 'B'] },
+    { startMs: 10, endMs: 11, ids: ['B'] },
+    { startMs: 13, endMs: 15, ids: ['A'] },
+  ]);
+  assert.deepEqual(summarize(rows), {
+    coverage: 13,
+    parallel: 2,
+    total: 15,
+    projects: [
+      ['A', 12],
+      ['B', 3],
+    ],
+  });
+  assert.deepEqual(summarize(clip(rows, [9, 12])), {
+    coverage: 2,
+    parallel: 1,
+    total: 3,
+    projects: [
+      ['B', 2],
+      ['A', 1],
+    ],
+  });
+});
+test('point activity does not add time or cross a day boundary', () => {
+  const rows = clip([row('A', 0, 2), row('A', 2, 2), row('B', 4, 4)], [2, 4]);
+  assert.equal(rows.length, 1);
+  assert.deepEqual(summarize(rows), {
+    coverage: 0,
+    parallel: 0,
+    total: 0,
+    projects: [['A', 0]],
+  });
+  assert.deepEqual(segments([]), []);
+});
+test('distribution matches per-tick unions for dense overlapping rows', () => {
+  const rows = Array.from({ length: 300 }, (_, i) =>
+    row(String(i % 11), (i * 17) % 100, ((i * 17) % 100) + (i % 13)),
+  );
+  const ticks = Array.from(
+    { length: 112 },
+    (_, i) => new Set(rows.filter((r) => r.startMs <= i && r.endMs > i).map((r) => r.projectId)),
+  );
+  const result = summarize(rows);
+  assert.equal(result.parallel, ticks.filter((t) => t.size > 1).length);
+  assert.equal(result.coverage, ticks.filter((t) => t.size > 0).length);
+  for (const [id, ms] of result.projects) assert.equal(ms, ticks.filter((t) => t.has(id)).length);
+});
+test('Orca host, product and entry are independent; filters union within and intersect across facets', () => {
+  const r = {
+    ...row('A', 1, 2),
+    ...classify('claude', 'claude', true),
+    tools: ['Edit', 'Read'],
+  };
+  assert.equal(r.entry, '未知');
+  assert.ok(
+    matches(r, {
+      family: ['Codex', 'Claude'],
+      host: ['Orca'],
+      tools: ['Read'],
+    }),
+  );
+  assert.ok(!matches(r, { entry: ['CLI'], family: ['Claude'] }));
+  assert.ok(!matches(r, { tools: ['Bash'] }));
+  assert.deepEqual(values(row('B', 1, 2), 'tools'), ['未知']);
+  assert.equal(classify('codex-desktop', 'desktop').entry, '聊天');
+  assert.equal(classify('codex-cli', 'cli').entry, 'CLI');
+});
+
+import { buckets } from '../src/agent-flow/shared/activity.js';
+test('buckets align to the clock, rank projects by union, and keep partial boundaries', () => {
+  const rows = [row('A', 0, 7), row('A', 4, 7), row('B', 1, 10), row('C', 21, 24)];
+  assert.deepEqual(buckets(rows, [3, 22], 10), [
+    { startMs: 3, endMs: 10, ids: ['B', 'A'], coverage: 7 },
+    { startMs: 20, endMs: 22, ids: ['C'], coverage: 1 },
+  ]);
+});
+
+test('schedule clips activity to Shanghai hours and preserves point events', async () => {
+  const { visibleSegments } = await import('../src/client/AgentRail.tsx');
+  const date = '2026-12-15',
+    base = Date.parse(date + 'T00:00:00+08:00');
+  const day = {
+    names: { a: '项目' },
+    segments: [
+      [510, 555],
+      [560, 560],
+      [600, 600],
+      [601, 620],
+    ].map(([a, b]) => ({ ids: ['a'], startMs: base + a * 60000, endMs: base + b * 60000 })),
+  };
+  assert.deepEqual(
+    visibleSegments(day, date, 540, 600).map((x) => x.label),
+    ['09:00–09:15 · 项目', '09:20 · 项目'],
+  );
+});

@@ -29,7 +29,19 @@ export function useWorkbench() {
   const [weekView, setWeekView] = useState(false);
   const [todoEditing, setTodoEditing] = useState(false);
   const [statisticsEditing, setStatisticsEditing] = useState(false);
-  const [view, setView] = useState<'workbench' | 'statistics' | 'todo'>('workbench');
+  const [view, setView] = useState<'workbench' | 'statistics' | 'todo' | 'agent-flow'>('workbench');
+  const [reviewDate, setReviewDate] = useState('');
+  const [showAgents, setShowAgents] = useState(
+    () => typeof window !== 'undefined' && localStorage.getItem('workbench.showAgents') === 'true',
+  );
+  function openAgentReview(date = '') {
+    setReviewDate(date);
+    setView('agent-flow');
+  }
+  function toggleAgents() {
+    localStorage.setItem('workbench.showAgents', String(!showAgents));
+    setShowAgents(!showAgents);
+  }
   const [snapshot, setSnapshot] = useState<Snapshot<Workspace>>(),
     [preferences, setPreferences] = useState(initialPreferences),
     [proposals, setProposals] = useState<Proposal[]>([]),
@@ -291,6 +303,10 @@ export function useWorkbench() {
     setStatisticsEditing,
     view,
     setView,
+    reviewDate,
+    openAgentReview,
+    showAgents,
+    toggleAgents,
     snapshot,
     preferences,
     proposals,

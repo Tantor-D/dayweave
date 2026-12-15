@@ -539,3 +539,23 @@ test('production entrypoint fails clearly on an occupied port and releases its w
   assert.equal((await store.read('workspace')).revision, 0);
   await store.close();
 });
+
+test('Agent Flow requires a browser session and keeps archive data separate from tasks', async (t) => {
+  const { app, headers, harness } = await fixture(t);
+  const url = '/api/agent-flow/bootstrap';
+  assert.equal((await app.inject(url)).statusCode, 401);
+  assert.equal((await app.inject({ url, headers: harness })).statusCode, 403);
+  const before = (await app.inject({ url: '/api/workspace', headers })).body;
+  const empty = await app.inject({ url, headers });
+  assert.equal(empty.statusCode, 200);
+  assert.deepEqual(empty.json().dailyIndex, []);
+  const saved = await app.inject({
+    url: '/api/agent-flow/devices',
+    headers,
+    method: 'POST',
+    payload: { hostAlias: 'fixture' },
+  });
+  assert.equal(saved.statusCode, 200);
+  assert.equal(saved.json().enabled, false);
+  assert.equal((await app.inject({ url: '/api/workspace', headers })).body, before);
+});

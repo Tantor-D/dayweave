@@ -1,0 +1,300 @@
+.agent-review.agent-review {
+  .af-review {
+    --border: 1px solid var(--line);
+  }
+  .af-flex,
+  .af-session {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .af-controls {
+    padding: 16px 18px;
+    border-bottom: var(--border);
+  }
+  .af-controls > .af-flex:not(:first-child):not(:empty) {
+    margin-top: 12px;
+  }
+  .af-controls .af-secondary:not([aria-pressed='true']) {
+    border-color: transparent;
+  }
+  .af-panel {
+    padding: 12px 14px;
+    background: var(--soft);
+    border-radius: 8px;
+    max-height: 220px;
+    overflow: auto;
+  }
+  .af-panel label {
+    gap: 5px;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+  }
+  .af-panel input {
+    accent-color: #2563eb;
+  }
+  .af-chart {
+    padding: 4px 18px 0;
+  }
+  .af-scroll {
+    max-height: 52vh;
+    overflow: auto;
+    padding-bottom: 4px;
+  }
+  .af-axis,
+  .af-line {
+    display: grid;
+    grid-template-columns: clamp(116px, 13vw, 196px) 1fr;
+    align-items: center;
+    gap: 14px;
+    min-width: 660px;
+  }
+  .af-axis {
+    position: sticky;
+    top: 0;
+    background: var(--review-card);
+    z-index: 3;
+    padding: 6px 0 10px;
+  }
+  .af-axis > div {
+    display: flex;
+    justify-content: space-between;
+    cursor: crosshair;
+    user-select: none;
+    touch-action: none;
+  }
+  .af-axis small {
+    font: 11px var(--mono);
+  }
+  .af-line {
+    margin-bottom: 5px;
+  }
+  .af-line > div:first-child > * {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .af-rail {
+    position: relative;
+    background: repeating-linear-gradient(90deg, var(--line) 0 1px, var(--soft) 1px 12.5%);
+    border-radius: 5px;
+    isolation: isolate;
+  }
+  .af-rail button {
+    display: flex;
+    flex-direction: column;
+    position: absolute;
+    top: 0;
+    height: 100%;
+    padding: 0;
+    gap: 0;
+    min-width: 3px;
+    border: none;
+    border-radius: 3px;
+    overflow: hidden;
+    background: transparent;
+    color: white;
+  }
+  .af-rail button span {
+    flex: 1;
+    display: block;
+    align-content: center;
+    min-height: 0;
+    width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    box-shadow: inset -1px 0 #fff6;
+  }
+  .af-rail button:hover,
+  .af-rail button:focus-visible {
+    outline: 2px solid #17283e;
+    outline-offset: 0;
+    z-index: 2;
+  }
+  .af-hint {
+    padding: 10px 0 14px;
+    overflow-wrap: anywhere;
+  }
+  .af-review .af-distribution {
+    padding: 20px 24px;
+    display: grid;
+    grid-template-columns: 200px 1fr 230px;
+    align-items: center;
+    gap: 32px;
+  }
+  .af-ring {
+    position: relative;
+    width: 168px;
+    margin: 12px auto 0;
+  }
+  .af-ring svg {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+  .af-ring circle[stroke-dasharray] {
+    cursor: pointer;
+    transition: stroke-width 0.15s;
+  }
+  .af-ring circle[stroke-dasharray]:hover {
+    stroke-width: 15;
+  }
+  .af-ring > div {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    align-content: center;
+    text-align: center;
+    pointer-events: none;
+  }
+  .af-ring b,
+  .af-totals b {
+    font-size: 22px;
+    letter-spacing: -0.5px;
+    color: var(--ink);
+  }
+  .af-ranks {
+    max-height: 226px;
+    overflow: auto;
+  }
+  .af-ranks button {
+    display: grid;
+    grid-template-columns: 10px 1fr 80px 55px;
+    gap: 10px;
+    text-align: right;
+    width: 100%;
+    border: 0;
+    border-bottom: var(--border);
+    border-radius: 0;
+    padding: 10px;
+  }
+  .af-ranks span {
+    text-align: left;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .af-ranks i {
+    height: 10px;
+    border-radius: 3px;
+  }
+  .af-totals {
+    border-left: var(--border);
+    padding-left: 24px;
+    color: var(--muted);
+  }
+  .af-totals b {
+    display: block;
+    margin-top: 10px;
+  }
+  .af-totals small:last-child {
+    margin-top: 14px;
+  }
+  .af-evidence {
+    padding: 14px 18px;
+    border-top: var(--border);
+  }
+  .af-evidence > p {
+    padding: 8px 0;
+  }
+  .af-session {
+    padding: 10px 0;
+  }
+  .af-session > div {
+    flex: 1;
+    min-width: 160px;
+    overflow-wrap: anywhere;
+  }
+  .af-day summary {
+    padding: 6px;
+  }
+  @media (max-width: 960px) {
+    .af-review .af-distribution {
+      grid-template-columns: 180px 1fr;
+      gap: 18px;
+    }
+    .af-totals {
+      grid-column: 1/-1;
+      border: 0;
+      border-top: var(--border);
+      padding: 12px 0 0;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .af-totals b,
+    .af-totals small:last-child {
+      margin: 0;
+    }
+  }
+  @media (max-width: 640px) {
+    .af-review .af-distribution {
+      grid-template-columns: minmax(0, 1fr);
+      padding: 14px;
+    }
+    .af-ranks button {
+      grid-template-columns: 10px 1fr 62px 48px;
+      gap: 6px;
+      padding: 10px 2px;
+    }
+    .af-controls,
+    .af-chart {
+      padding-inline: 12px;
+    }
+    .af-review button:not(.af-rail button),
+    .af-review select,
+    .af-panel label {
+      min-height: 44px;
+    }
+    .af-line > div:first-child,
+    .af-axis > small {
+      position: sticky;
+      left: 0;
+      background: var(--review-card);
+      z-index: 1;
+    }
+  }
+  .af-rail .af-bucket {
+    border-inline: 1px solid white;
+    border-radius: 6px;
+  }
+  .af-bucket small {
+    color: #fff;
+    font-size: 11px;
+  }
+  .af-bucket i {
+    position: absolute;
+    left: 0;
+    bottom: 3px;
+    height: 3px;
+    background: var(--review-card);
+    opacity: 0.8;
+  }
+  .af-axis > div small {
+    width: 0;
+    overflow: visible;
+    display: flex;
+    justify-content: center;
+  }
+  .af-axis > div small:first-child {
+    justify-content: start;
+  }
+  .af-axis > div small:last-child {
+    justify-content: end;
+  }
+  .af-axis > div {
+    position: relative;
+    height: 15px;
+  }
+  .af-axis > div small {
+    position: absolute;
+    top: 0;
+  }
+  .af-day .spark {
+    margin-bottom: 12px;
+  }
+}

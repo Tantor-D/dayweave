@@ -1,3 +1,6 @@
+import { registerAgentFlow } from '../agent-flow/server/api.ts';
+import { Sync } from '../agent-flow/server/sync.ts';
+import { FileArchiveStore } from '../agent-flow/server/store/index.ts';
 import Fastify, { type FastifyRequest } from 'fastify';
 import staticPlugin from '@fastify/static';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
@@ -159,7 +162,12 @@ export async function buildApp(options: AppOptions) {
         .map((item) => item.trim())
         .find((item) => item.startsWith('workbench_session='))
         ?.slice('workbench_session='.length);
-      if (req.method === 'GET' && req.url === '/api/events' && tokenEquals(cookie, browserToken)) {
+      if (
+        req.method === 'GET' &&
+        (req.url === '/api/events' ||
+          /^\/api\/agent-flow\/devices\/[^/]+\/export-bundle$/.test(req.url)) &&
+        tokenEquals(cookie, browserToken)
+      ) {
         sources.set(req, 'user');
         return;
       }
@@ -183,6 +191,13 @@ export async function buildApp(options: AppOptions) {
           message: err.message || '操作未完成，原有内容已保留',
         },
       });
+    });
+    await app.register(async (archive) => {
+      archive.addHook('onRequest', async (req) => userOnly(req));
+      registerAgentFlow(
+        archive,
+        new Sync(new FileArchiveStore(resolve(store.dataDir, 'agent-flow'))),
+      );
     });
     app.get('/api/session', async () => ({ token: browserToken }));
     app.get('/api/workspace', async () => read('workspace'));

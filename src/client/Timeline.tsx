@@ -1,3 +1,4 @@
+import { AgentRail, useAgentTimeline } from './AgentRail';
 import {
   useEffect,
   useRef,
@@ -26,6 +27,8 @@ import { ThemeCard } from './themes';
 import { type DragStart, type DragState } from './scheduleDrag';
 import { restBands, type RestPeriod } from '../domain/rest-periods';
 interface Props {
+  showAgents?: boolean;
+  openAgentReview?: (date: string) => void;
   restPeriods: RestPeriod[];
   tasks: Task[];
   allTasks?: Task[];
@@ -42,6 +45,8 @@ interface Props {
   selectedId?: string;
 }
 export function Timeline({
+  showAgents = false,
+  openAgentReview,
   tasks,
   restPeriods,
   allTasks = tasks,
@@ -58,6 +63,7 @@ export function Timeline({
   selectedId,
 }: Props) {
   const { controls: s } = useAppearance();
+  const activity = useAgentTimeline(showAgents, dates);
   const scroll = useRef<HTMLDivElement>(null);
   const [range, setRange] = useState<Extract<Placement, { kind: 'timed' }>>();
   const selection = useRef<{
@@ -307,6 +313,7 @@ export function Timeline({
                       {...scheduleEvents(date)}
                     >
                       {renderRestBands(date)}
+                      {renderAgents(date)}
                       {all[index].map((seg) =>
                         renderSegment(
                           seg,
@@ -347,6 +354,7 @@ export function Timeline({
                   {...scheduleEvents(date)}
                 >
                   {renderRestBands(date)}
+                  {renderAgents(date)}
                   {all[index].map((seg) =>
                     renderSegment(
                       seg,
@@ -366,6 +374,11 @@ export function Timeline({
           )}
         </div>
       </div>
+      {activity?.error && (
+        <div role="alert" className={s.dragTip} style={{ bottom: 24, right: 24 }}>
+          AI 活动加载失败 · {activity.error}
+        </div>
+      )}
       {preview?.moved && (
         <div className={s.dragTip} style={{ left: preview.x + 16, top: preview.y + 16 }}>
           {preview.rootTarget
@@ -387,6 +400,22 @@ export function Timeline({
       )}
     </div>
   );
+  function renderAgents(date: string) {
+    const day = activity?.days?.[date];
+    return (
+      day &&
+      openAgentReview && (
+        <AgentRail
+          day={day}
+          date={date}
+          start={dayStart}
+          end={dayEnd}
+          horizontal={horizontal}
+          open={openAgentReview}
+        />
+      )
+    );
+  }
   function renderRestBands(date: string) {
     return restBands(restPeriods, date, dayStart, dayEnd).map(({ start, end }) => {
       const offset = ((start - dayStart) / duration) * 100 + '%';
@@ -488,18 +517,19 @@ export function Timeline({
   }
   function renderSegment(seg: ReturnType<typeof segmentsFor>[number], size: number) {
     const { task, placement } = seg;
+    const gutter = showAgents ? 17 : 0;
     const css: CSSProperties = horizontal
       ? {
           left: ((seg.start - dayStart) / duration) * timeSize,
           width: Math.max(((seg.end - seg.start) / duration) * timeSize, 20),
-          top: (seg.lane / seg.lanes) * size + 5,
-          height: size / seg.lanes - 10,
+          top: (seg.lane / seg.lanes) * (size - gutter) + 5,
+          height: (size - gutter) / seg.lanes - 10,
         }
       : {
           top: ((seg.start - dayStart) / duration) * timeSize,
           height: Math.max(((seg.end - seg.start) / duration) * timeSize, 14),
-          left: `calc(${(seg.lane / seg.lanes) * 100}% + 5px)`,
-          width: `calc(${100 / seg.lanes}% - 10px)`,
+          left: `calc(${(seg.lane / seg.lanes) * 100}% + ${5 - (gutter * seg.lane) / seg.lanes}px)`,
+          width: `calc(${100 / seg.lanes}% - ${10 + gutter / seg.lanes}px)`,
         };
     return (
       <div

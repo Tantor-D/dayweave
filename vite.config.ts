@@ -5,6 +5,18 @@ export default defineConfig({
   server: {
     host: '127.0.0.1',
     port: 5173,
+    fs: {
+      deny: [
+        '.env',
+        '.env.*',
+        '*.{crt,pem}',
+        '**/.git/**',
+        '**/data/**',
+        '**/.local/**',
+        '**/.artifacts/**',
+        '**/*.json.zst',
+      ],
+    },
     strictPort: true,
     proxy: {
       '/api': { target: `http://127.0.0.1:${process.env.PORT ?? '4310'}`, changeOrigin: true },

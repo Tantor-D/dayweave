@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { NeumorphismSettings } from '../../../domain/neumorphism';
 import { backgroundPresets, neumorphismTokens } from './themes';
 import { NeumorphismDrawer } from './NeumorphismDrawer';
+import { AgentReview } from '../../AgentReview';
 import { TodoList } from '../../TodoList';
 import { StatisticsDashboard } from '../../StatisticsDashboard';
 import statisticsStyles from './Statistics.module.css';
@@ -12,6 +13,7 @@ import {
   ArrowLeft,
   ArrowRight,
   CalendarDays,
+  Activity,
   ChartColumn,
   Check,
   ChevronDown,
@@ -241,6 +243,16 @@ export function WorkbenchView({ workbench }: { workbench: Workbench }) {
                 统计
               </button>
               <button
+                disabled={workbench.todoEditing}
+                title="AI 工作回顾"
+                aria-pressed={view === 'agent-flow'}
+                className={view === 'agent-flow' ? s.active : ''}
+                onClick={() => workbench.openAgentReview()}
+              >
+                <Activity size={16} />
+                AI 工作回顾
+              </button>
+              <button
                 className={panel === 'background' ? s.active : ''}
                 disabled={workbench.todoEditing}
                 onClick={() => {
@@ -311,6 +323,7 @@ export function WorkbenchView({ workbench }: { workbench: Workbench }) {
               {snapshot?.external && (
                 <ExternalNotice snapshot={snapshot} reload={refresh} notify={notify} />
               )}
+              {view === 'agent-flow' && <AgentReview date={workbench.reviewDate} />}
               {view === 'todo' && <TodoList workbench={workbench} />}
               {view === 'statistics' && (
                 <StatisticsDashboard
@@ -506,6 +519,15 @@ export function WorkbenchView({ workbench }: { workbench: Workbench }) {
                       </div>
                       <div className={s.viewActions}>
                         <button
+                          aria-pressed={workbench.showAgents}
+                          title="在时间轴对照已归档的 AI 活动"
+                          className={workbench.showAgents ? s.active : ''}
+                          onClick={workbench.toggleAgents}
+                        >
+                          <Activity size={15} />
+                          AI 活动
+                        </button>
+                        <button
                           aria-pressed={preferences.showUntimed}
                           onClick={() =>
                             void updatePreferences({ showUntimed: !preferences.showUntimed })
@@ -542,6 +564,8 @@ export function WorkbenchView({ workbench }: { workbench: Workbench }) {
                       </div>
                     </div>
                     <Timeline
+                      showAgents={workbench.showAgents && view === 'workbench'}
+                      openAgentReview={workbench.openAgentReview}
                       tasks={filteredTasks}
                       allTasks={workspace.tasks}
                       tags={workspace.tags}
