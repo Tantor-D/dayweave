@@ -2,6 +2,9 @@ import { z } from 'zod';
 import { setImmediate } from 'node:timers/promises';
 import type { FastifyInstance } from 'fastify';
 import { Readable } from 'node:stream';
+import { originalBot } from './compiler/attribution.js';
+import { botName } from '../shared/bots.js';
+import { MIXED } from '../shared/contracts.js';
 import { segments } from '../shared/activity.js';
 import { ArchiveCompiler } from './compiler/index.js';
 import { Sync, palette, device } from './sync.js';
@@ -39,6 +42,56 @@ export function registerAgentFlow(app: FastifyInstance, sync: Sync) {
           if (!req.body || typeof req.body !== 'object' || req.body instanceof Readable)
             throw Error('需要 JSON 对象');
           const b = req.body as Record<string, unknown>;
+          if (resource === 'assignments') {
+            const edit = z
+              .discriminatedUnion('kind', [
+                z.object({
+                  kind: z.literal('merge'),
+                  from: z.string(),
+                  to: z.string(),
+                  confirmed: z.literal(true),
+                }),
+                z.object({ kind: z.literal('undo'), from: z.string() }),
+                z.object({
+                  kind: z.literal('assign'),
+                  sessionId: z.string(),
+                  project: z.string().nullable(),
+                }),
+              ])
+              .parse(b);
+            const config = store.assignments(),
+              facts = store.facts();
+            if (edit.kind === 'assign') {
+              if (!facts.some((f) => f.header.sessionId === edit.sessionId))
+                throw Error('未找到会话');
+              if (edit.project === null) delete config.sessions[edit.sessionId];
+              else {
+                if (
+                  edit.project !== MIXED &&
+                  !store.bootstrap().projectsIndex.some((p) => p.canonicalRepoKey === edit.project)
+                )
+                  throw Error('未找到项目');
+                config.sessions[edit.sessionId] = edit.project;
+              }
+            } else if (edit.kind === 'merge') {
+              const names = new Set(
+                facts
+                  .map((f) => originalBot(f.header))
+                  .filter((x): x is string => !!x)
+                  .map((x) => botName(x, config.bots)),
+              );
+              if (
+                !names.has(edit.from) ||
+                !names.has(edit.to) ||
+                edit.from === edit.to ||
+                edit.from === '__proto__'
+              )
+                throw Error('请选择两个不同的有效 Bot');
+              config.bots[edit.from] = edit.to;
+            } else delete config.bots[edit.from];
+            sync.reindex(facts, undefined, undefined, undefined, config);
+            return send({ ok: true });
+          }
           if (resource === 'sync') {
             const options = z
               .object({ deviceIds: z.array(z.string()).optional(), force: z.boolean().optional() })
@@ -122,9 +175,19 @@ export function registerAgentFlow(app: FastifyInstance, sync: Sync) {
           }
           if (resource === 'health') return send({ ok: true, busy });
           const scope = url.searchParams.getAll('deviceId');
+          if (resource === 'bots') {
+            return send(
+              store
+                .projectedFacts()
+                .filter((f) => f.header.bot && (!scope.length || scope.includes(f.header.deviceId)))
+                .map((f) => f.header),
+            );
+          }
           if (resource === 'sessions' && key) {
-            const fact = store.facts().find((f) => f.header.sessionId === key);
-            return fact ? send(store.detail(fact.header)) : send({}, 404);
+            const fact = store.projectedFacts().find((f) => f.header.sessionId === key);
+            return fact
+              ? send({ ...store.detail(fact.header), header: fact.header })
+              : send({}, 404);
           }
           if (
             scope.length &&
@@ -133,7 +196,7 @@ export function registerAgentFlow(app: FastifyInstance, sync: Sync) {
               resource === 'agents' ||
               (resource === 'daily' && !op))
           ) {
-            const facts = store.facts().filter((f) => scope.includes(f.header.deviceId));
+            const facts = store.projectedFacts().filter((f) => scope.includes(f.header.deviceId));
             const compiler = new ArchiveCompiler(
               facts,
               store
@@ -225,7 +288,7 @@ export function registerAgentFlow(app: FastifyInstance, sync: Sync) {
               date = get('date');
             const a = date
               ? store.read<DailySnapshot>('daily/' + safe(date) + '/day.json').sessions
-              : store.facts().map((f) => f.header);
+              : store.projectedFacts().map((f) => f.header);
             const results = [];
             for (const [index, h] of a.entries()) {
               // Yield between batches so a full archive search does not stall workbench requests.
@@ -234,13 +297,17 @@ export function registerAgentFlow(app: FastifyInstance, sync: Sync) {
                 if (reply.raw.destroyed) return;
               }
               if (
-                (get('projectId') && get('projectId') !== h.projectId) ||
+                (get('projectId') &&
+                  get('projectId') !== h.projectId &&
+                  !h.projects?.some((p) => p.projectId === get('projectId'))) ||
                 (scope.length && !scope.includes(h.deviceId))
               )
                 continue;
               const matches = (s: string) => s.toLowerCase().includes(q);
               if (
                 matches(h.projectName) ||
+                h.projects?.some((p) => matches(p.projectName)) ||
+                matches(h.bot || '') ||
                 matches(h.primaryDate) ||
                 matches(h.title) ||
                 h.fileChanges.some((f) => matches(f.path)) ||

@@ -28,6 +28,8 @@ export function useLoad<T>(url: string): { data?: T; error?: string } {
 }
 export const Context = createContext<{
   b: Bootstrap;
+  busy: boolean;
+  save: (path: string, body: unknown) => Promise<void>;
   scope: string;
   split: boolean;
   setSplit: (v: boolean) => void;
@@ -251,6 +253,10 @@ export function Sessions({ rows }: { rows: SessionHeader[] }) {
                   <button className="link" title={h.title}>
                     {h.title || h.sessionId}
                   </button>
+                  <small>
+                    {h.bot && 'Bot · ' + h.bot + ' / '}
+                    {(h.projects ?? [h]).map((p) => p.projectName).join(' · ')}
+                  </small>
                 </td>
                 <td>{h.gitBranch || h.worktreeName || '—'}</td>
                 <td>

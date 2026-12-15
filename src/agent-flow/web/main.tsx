@@ -95,9 +95,14 @@ function SearchBox() {
       ) : (
         data?.map((h) => (
           <div className="result" key={h.sessionId}>
-            <button onClick={() => day(h.primaryDate, h.projectId)}>{h.primaryDate}</button>
+            <button
+              onClick={() => day(h.primaryDate, h.projects?.length ? undefined : h.projectId)}
+            >
+              {h.primaryDate}
+            </button>
             <button className="link" onClick={() => inspect(h.sessionId)}>
-              <Device id={h.deviceId} /> {h.projectName} · {h.title || h.sessionId}
+              <Device id={h.deviceId} /> {h.bot && 'Bot · ' + h.bot + ' / '}
+              {(h.projects ?? [h]).map((p) => p.projectName).join(' · ')} · {h.title || h.sessionId}
             </button>
           </div>
         ))
@@ -124,11 +129,13 @@ function Manager({
   const select = (v: string, change: (v: string) => void) => (
     <select value={v} onChange={(e) => change(e.target.value)}>
       <option value="">选择项目</option>
-      {(all.data || b).projectsIndex.map((p) => (
-        <option key={p.projectId} value={p.canonicalRepoKey}>
-          {p.displayName} · {p.deviceIds.join(', ')}
-        </option>
-      ))}
+      {(all.data || b).projectsIndex
+        .filter((p) => p.category === 'repo')
+        .map((p) => (
+          <option key={p.projectId} value={p.canonicalRepoKey}>
+            {p.displayName} · {p.deviceIds.join(', ')}
+          </option>
+        ))}
     </select>
   );
   return (
@@ -258,6 +265,7 @@ function Manager({
 export default function AgentReview({ initialDate }: { initialDate: string }) {
   const scroll = useRef<HTMLElement>(null);
   const [view, nav] = useState(1),
+    [category, categoryChange] = useState(0),
     [pid, setPid] = useState(''),
     [date, setDate] = useState(initialDate),
     [focus, setFocus] = useState(''),
@@ -331,7 +339,7 @@ export default function AgentReview({ initialDate }: { initialDate: string }) {
     working(true);
     try {
       const data = await api<Bootstrap>(path, body);
-      if (path === 'projects/aliases') setPid('');
+      if (path === 'projects/aliases' || path === 'assignments') setPid('');
       tell(
         path === 'sync'
           ? '新增 ' +
@@ -359,6 +367,8 @@ export default function AgentReview({ initialDate }: { initialDate: string }) {
     <Context.Provider
       value={{
         b,
+        save,
+        busy,
         scope,
         split,
         setSplit: mode,
@@ -455,7 +465,7 @@ export default function AgentReview({ initialDate }: { initialDate: string }) {
             pid ? (
               <Detail key={pid} id={pid} />
             ) : (
-              <Projects />
+              <Projects category={category} change={categoryChange} />
             )
           ) : view === 1 ? (
             <Daily key={date + focus} date={date} view={dailyView} setView={setDailyView} />

@@ -4,11 +4,13 @@ import {
   sum,
   tokens,
   type SessionHeader,
+  type ProjectRef,
   type TokenBuckets,
   type FileChange,
   type SelfContainedSessionDetail,
 } from '../../shared/contracts.js';
 export interface Slice {
+  project?: ProjectRef;
   date: string;
   startMs: number;
   endMs: number;

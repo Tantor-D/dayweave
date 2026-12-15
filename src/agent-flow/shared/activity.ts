@@ -1,3 +1,4 @@
+import { MIXED } from './contracts.js';
 import type { Harness, SessionHeader, DailySnapshot, ActiveBurst } from './contracts.js';
 
 const sources: Record<Harness, [string, string, string]> = {
@@ -26,6 +27,7 @@ export function classify(h: Harness, origin: string, orca = false) {
 
 export const facets = {
   projectId: '项目',
+  bot: 'Bot',
   host: '宿主工具',
   entry: '入口',
   family: 'Agent 系列',
@@ -39,6 +41,7 @@ export type Filters = Partial<Record<Facet, string[]>>;
 export type Group = 'all' | 'deviceId' | 'projectId' | 'host' | 'entry' | 'family';
 export type Activity = ActiveBurst & {
   header: SessionHeader;
+  bot: string;
   host: string;
   entry: string;
   family: string;
@@ -52,7 +55,11 @@ export function activities(day: DailySnapshot): Activity[] {
         const header = sessions.get(b.sessionId)!;
         return {
           ...b,
-          header,
+          bot: header.bot || '非 Bot',
+          header:
+            header.projectId === l.projectId
+              ? header
+              : { ...header, projectId: l.projectId, projectName: l.projectName },
           ...(header.sourceInfo ?? classify(header.harness, header.originator)),
         };
       }),
@@ -127,7 +134,7 @@ export function summarize(rows: Pick<Activity, 'projectId' | 'startMs' | 'endMs'
   for (const s of segments(rows)) {
     const ms = s.endMs - s.startMs;
     coverage += ms;
-    if (s.ids.length > 1) parallel += ms;
+    if (s.ids.filter((id) => id !== MIXED).length > 1) parallel += ms;
     for (const id of s.ids) {
       projects.set(id, projects.get(id)! + ms);
       total += ms;

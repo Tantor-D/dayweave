@@ -16,9 +16,9 @@ export type View = {
 };
 export const initial: View = {
   filters: {},
-  group: 'all',
+  group: 'projectId',
   detail: false,
-  minutes: -1,
+  minutes: 0,
 };
 export const groups: Record<Group, string> = {
   all: '合并一条',

@@ -483,7 +483,8 @@ test('scratch roots fold into a single general workspace', async (ctx) => {
   }
   await sync.run();
   const [p] = store.bootstrap().projectsIndex;
-  assert.equal(p.projectId, 'ephemeral-scratch');
+  assert.equal(p.projectId, 'mixed');
+  assert.equal(p.displayName, '混杂');
   assert.equal(p.category, 'general');
   assert.equal(store.bootstrap().devices[0].color, '#2563EB');
 });
@@ -655,4 +656,156 @@ test('Fastify streams compressed device bundles and returns only project interva
   });
   assert.equal(response.statusCode, 200, response.body);
   assert.equal(store.facts().length, 2);
+});
+
+test('Bot project switches preserve time and counters, allow correction and reversible identity merges', async (ctx) => {
+  const { sync, store, write } = fixture(ctx);
+  function log(id: string, cwd: string, paths: string[]) {
+    const events: LogEvent[] = [
+      { timestamp: t, type: 'session_meta', payload: { id, cwd } },
+      {
+        timestamp: t,
+        type: 'response_item',
+        payload: {
+          type: 'message',
+          role: 'user',
+          content: 'check /code/B without actually using it',
+        },
+      },
+    ];
+    for (const [i, path] of paths.entries()) {
+      events.push(
+        {
+          timestamp: t + 1000 + 2000 * i,
+          type: 'response_item',
+          payload: {
+            type: 'function_call',
+            name: 'exec_command',
+            call_id: 'tool' + i,
+            arguments: JSON.stringify({ cmd: 'ls', workdir: path }),
+          },
+        },
+        {
+          timestamp: t + 2000 + 2000 * i,
+          type: 'response_item',
+          payload: { type: 'function_call_output', call_id: 'tool' + i, output: 'ok' },
+        },
+      );
+    }
+    events.push(
+      {
+        timestamp: t + 8000,
+        type: 'response_item',
+        payload: { type: 'message', role: 'assistant', content: 'ok' },
+      },
+      {
+        timestamp: t + 8000,
+        type: 'token_usage_record',
+        payload: {
+          thread_id: id,
+          response_id: 'usage',
+          usage: { input_tokens: 10, output_tokens: 7 },
+        },
+      },
+    );
+    write(raw.replace('test', id), events);
+  }
+  log('A', '/code/A', []);
+  log('B', '/code/B', []);
+  log('lead', '/home/me/.orca/bots/lead', ['/code/A/src', '/code/B']);
+  log('second', '/home/me/.orca/bots/lead-2', ['/code/AB']);
+  await sync.run();
+  const get = () => store.projectedFacts().find((f) => f.native === 'lead')!;
+  const entry = get(),
+    sid = entry.header.sessionId;
+  assert.deepEqual(
+    entry.header.projects?.map((p) => p.projectName),
+    ['A', 'B'],
+  );
+  assert.equal(entry.header.bot, 'lead');
+  const other = store.projectedFacts().find((f) => f.native === 'second')!;
+  assert.equal(other.header.projectId, 'mixed');
+  const original = store.facts().find((f) => f.native === 'lead')!;
+  assert.equal(
+    entry.slices.reduce((v, s) => v + s.tokens.total, 0),
+    17,
+  );
+  assert.equal(
+    entry.slices.reduce((v, s) => v + s.endMs - s.startMs, 0),
+    8000,
+  );
+  assert.equal(
+    entry.slices.reduce((v, s) => v + s.tools.length, 0),
+    2,
+  );
+  assert.deepEqual(
+    entry.slices.map((s) => [s.startMs - t, s.endMs - t, s.project?.projectName]),
+    [
+      [0, 3000, 'A'],
+      [3000, 8000, 'B'],
+    ],
+  );
+  const day = store.read<import('../src/agent-flow/shared/contracts.js').DailySnapshot>(
+    'daily/2026-01-01/day.json',
+  );
+  assert.equal(day.metrics.sessionCount, 4);
+  assert.equal(day.metrics.projectCount, 2);
+  assert.equal(day.projectLanes.filter((l) => l.bursts.some((b) => b.sessionId === sid)).length, 2);
+  const server = Fastify();
+  registerAgentFlow(server, sync);
+  ctx.after(() => server.close());
+  const edit = (payload: object) =>
+    server.inject({ method: 'POST', url: '/api/agent-flow/assignments', payload });
+  const merge = { kind: 'merge', from: 'lead-2', to: 'lead' };
+  assert.equal((await edit(merge)).statusCode, 400);
+  assert.deepEqual(store.assignments().bots, {});
+  assert.equal((await edit({ ...merge, confirmed: true })).statusCode, 200);
+  const bots = (await server.inject('/api/agent-flow/bots')).json();
+  assert.deepEqual(
+    bots.map((h: typeof entry.header) => h.bot),
+    ['lead', 'lead'],
+  );
+  assert.equal((await edit({ kind: 'undo', from: 'lead-2' })).statusCode, 200);
+  assert.equal(store.projectedFacts().find((f) => f.native === 'second')!.header.bot, 'lead-2');
+  const assign = { kind: 'assign', sessionId: sid, project: entry.header.projects![1].canonical };
+  assert.equal((await edit(assign)).statusCode, 200);
+  await sync.run();
+  assert.deepEqual(
+    get().header.projects?.map((p) => p.projectName),
+    ['B'],
+  );
+  assert.equal((await edit({ ...assign, project: null })).statusCode, 200);
+  assert.deepEqual(get().slices, entry.slices);
+  assert.deepEqual(
+    store.facts().find((f) => f.native === 'lead'),
+    original,
+  );
+  const apiDay = (await server.inject('/api/agent-flow/daily/2026-01-01?deviceId=local')).json();
+  assert.deepEqual(apiDay.projectLanes, day.projectLanes);
+  const result = (
+    await server.inject(
+      '/api/agent-flow/search?projectId=' + entry.header.projects![1].projectId + '&q=check',
+    )
+  ).json();
+  assert.ok(result.some((h: typeof entry.header) => h.sessionId === sid));
+});
+
+test('explicit dispatch links a Bot turn to a project and passes the Bot identity to the child', async (ctx) => {
+  const { sync, store, write } = fixture(ctx);
+  const lead = codex(0, '/home/me/.orca/bots/coordinator');
+  const child = codex(0, '/code/A');
+  child[0].payload = {
+    id: 'worker',
+    cwd: '/code/A',
+    source: { subagent: { thread_spawn: { parent_thread_id: 'a' } } },
+  };
+  write(raw, lead);
+  write(raw.replace('test', 'worker'), child);
+  await sync.run();
+  const all = store.projectedFacts();
+  assert.equal(all.length, 2);
+  for (const f of all) {
+    assert.equal(f.header.bot, 'coordinator');
+    assert.equal(f.header.projectName, 'A');
+  }
 });

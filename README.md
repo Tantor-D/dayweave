@@ -74,6 +74,8 @@
 
 在工作台打开「AI 活动」，就能把日程和归档中的项目活动放在同一条时间轴上。点击彩条进入当天的「AI 工作回顾」，按项目、会话或设备分行查看，也可以通过搜索回放一段对话。活动记录不改变任务状态或计划统计。
 
+每日回顾的项目时间图按项目分行，支持默认宽度与自适应两种显示方式。点击项目名展开参与会话，查看 Bot、模型及回放。项目总览里的「Bots」支持确认合并同名变体和撤销。无法确定归属的活动统一放在「混杂」。
+
 「增量同步」会读取本机和已启用的 SSH 设备。工作台启动和浏览记录时不会自动采集。归档可能包含私人对话、文件路径和工具输出，请妥善保管。详见[同步、迁移与备份](docs/USER-GUIDE.md#ai-工作回顾)。
 
 ## 纯文件化，你的数据就在文件夹里
@@ -171,3 +173,5 @@ v0.10.0 / liquid-glass-theme：[功能计划](docs/plans/v0.10.0_liquid-glass-th
 v0.11.0 / rest-periods：[功能计划](docs/plans/v0.11.0_rest-periods_functional-plan.md) · [技术方案](docs/plans/v0.11.0_rest-periods_technical-plan.md)。在「设置 → 休息时段」添加每周或单日色带。每周规则可为指定日期跳过或调整时间，编辑后点击「保存工作台设置」。
 
 v0.12.0 / agent-flow：[功能计划](docs/plans/v0.12.0_agent-flow_functional-plan.md) · [技术方案](docs/plans/v0.12.0_agent-flow_technical-plan.md)。新增 AI 工作回顾与日程活动对照。
+
+v0.13.0 / project-activity：[功能计划](docs/plans/v0.13.0_project-activity_functional-plan.md) · [技术方案](docs/plans/v0.13.0_project-activity_technical-plan.md)。按活动时间区分 Bot 身份与项目归属，展示项目并行时间图。

@@ -7,15 +7,17 @@ import {
   rmSync,
   readdirSync,
 } from 'node:fs';
-import { resolve, dirname, join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { zstdCompressSync, zstdDecompressSync } from 'node:zlib';
 import { randomUUID } from 'node:crypto';
 import type {
   Bootstrap,
+  Assignments,
   DeviceRecord,
   SelfContainedSessionDetail,
   SessionHeader,
 } from '../../shared/contracts.js';
+import { projected, type Projections } from '../compiler/attribution.js';
 import type { Fact } from '../compiler/facts.js';
 import { clean, id } from '../ingestion/security.js';
 export const safe = (s: string) => {
@@ -83,11 +85,18 @@ export class FileArchiveStore {
           .map((f) => this.read<Fact>('state/sessions/' + f))
       : [];
   }
+  assignments() {
+    return this.read<Assignments>('config/assignments.json', { bots: {}, sessions: {} });
+  }
+  projectedFacts() {
+    return projected(this.facts(), this.read<Projections>('state/attributions.json', {}));
+  }
   devices() {
     return this.read<DeviceRecord[]>('config/devices.json', []);
   }
   bootstrap(): Bootstrap {
     return {
+      assignments: this.assignments(),
       dailyIndex: this.read('daily/index.json', []),
       projectsIndex: this.read('projects/index.json', []),
       agentsIndex: this.read('agents/index.json', {

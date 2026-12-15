@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { MIXED } from '../shared/contracts.js';
+import { useRef, useState, useEffect } from 'react';
 import {
   buckets,
   grouped,
@@ -73,7 +74,7 @@ export function Distribution({
         ))}
       </div>
       <div className="af-totals">
-        <small>当前窗口 · {projects.length} 个项目</small>
+        <small>当前窗口 · {projects.filter(([id]) => id !== MIXED).length} 个项目</small>
         <b>{duration(coverage)}</b>活跃覆盖<b>{duration(parallel)}</b>项目并行
         <small>项目内去重，跨项目重叠时间分别计入各项目。</small>
       </div>
@@ -87,6 +88,7 @@ export type Selection = {
   label: string;
 };
 type Props = {
+  fit: boolean;
   rows: Activity[];
   group: Group;
   step: number;
@@ -98,6 +100,7 @@ type Props = {
   open: (s: string) => void;
 };
 export function Timeline({
+  fit,
   rows,
   group,
   step,
@@ -111,6 +114,11 @@ export function Timeline({
   const span = hi - lo,
     drag = useRef<number>(undefined),
     [hint, describe] = useState('');
+  const [expanded, toggle] = useState<string[]>([]);
+  const scroller = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (scroller.current) scroller.current.scrollLeft = 0;
+  }, [lo, hi, fit]);
   const pos = (t: number) => (100 * (t - lo)) / span + '%';
   const stamp = (n: number) => time(n).slice(0, span < 600000 ? 8 : 5);
   const ticks: number[] = [];
@@ -119,50 +127,159 @@ export function Timeline({
     for (let at = Math.ceil(lo / tickStep) * tickStep; at < hi; at += tickStep)
       if (at - lo > span * 0.09 && hi - at > span * 0.09) ticks.push(at);
   } else {
-    const count = span < 600000 ? 6 : 8;
+    const count =
+      !fit && span >= 8 * 3600000
+        ? Math.min(24, Math.floor(span / 3600000))
+        : span < 600000
+          ? 6
+          : 8;
     for (let i = 1; i < count; i++) ticks.push(lo + (span * i) / count);
   }
-  const lines = grouped(rows, (r) => (group === 'all' ? '全部项目' : r[group]));
+  const grid = ticks.length
+    ? 'linear-gradient(90deg, ' +
+      ticks
+        .map(
+          (t) =>
+            `transparent ${pos(t)},var(--line) ${pos(t)} calc(${pos(t)} + 1px),transparent calc(${pos(t)} + 1px)`,
+        )
+        .join(',') +
+      ')'
+    : 'none';
+  const lines = [...grouped(rows, (r) => (group === 'all' ? '全部项目' : r[group]))].sort(
+    ([a], [b]) => Number(a === MIXED) - Number(b === MIXED),
+  );
+  const overview = group === 'projectId' && !detail;
+  const counts = segments(rows.filter((r) => r.projectId !== MIXED));
+  const peak = counts.reduce((n, s) => Math.max(n, s.ids.length), 0);
+  const summary = summarize(rows);
+  const x = (t: number) => (1000 * (t - lo)) / span;
+  const line = counts
+    .map(
+      (s, i) =>
+        `H${x(s.startMs)}V${100 - (92 * s.ids.length) / peak}H${x(s.endMs)}${counts[i + 1]?.startMs === s.endMs ? '' : 'V100'}`,
+    )
+    .join('');
+  const groups = lines.flatMap(([key, list]) => {
+    const sessions = [...grouped(list, (r) => r.sessionId)].map(([id, items]) => ({
+      id,
+      key,
+      items,
+      child: true,
+    }));
+    if (detail) return sessions;
+    return [
+      { key, id: key, items: list, child: false },
+      ...(overview && expanded.includes(key) ? sessions : []),
+    ];
+  });
   return (
     <div className="af-chart">
-      <div className="af-scroll">
-        <div className="af-axis">
-          <small>时间 · UTC+8</small>
-          <div
-            onPointerDown={(e) => {
-              e.currentTarget.setPointerCapture(e.pointerId);
-              drag.current = e.clientX;
-            }}
-            onPointerUp={(e) => {
-              const box = e.currentTarget.getBoundingClientRect();
-              const toTime = (x: number) =>
-                Math.round(lo + span * Math.min(1, Math.max(0, (x - box.left) / box.width)));
-              if (drag.current !== undefined && Math.abs(e.clientX - drag.current) > 5) {
-                const a = toTime(drag.current),
-                  b = toTime(e.clientX);
-                if (Math.abs(a - b) >= 1000) setRange([Math.min(a, b), Math.max(a, b)]);
-              }
-              drag.current = undefined;
-            }}
-          >
-            {[lo, ...ticks, hi].map((at, i) => (
-              <small key={i} style={{ left: pos(at) }}>
-                {at === hi && time(hi) === '00:00:00' ? '24:00' : stamp(at)}
-              </small>
-            ))}
-          </div>
+      {!detail && (
+        <div className="af-summary">
+          <strong>项目时间图</strong>
+          <span>
+            活跃项目 <b>{summary.projects.filter(([id]) => id !== MIXED).length}</b>
+          </span>
+          <span>
+            活跃覆盖 <b>{duration(summary.coverage)}</b>
+          </span>
+          <span>
+            并行时长 <b>{duration(summary.parallel)}</b>
+          </span>
+          <span>
+            峰值 <b>{peak} 个项目</b>
+          </span>
         </div>
-        {[...lines].map(([key, list]) => {
-          const label =
-            group === 'projectId'
-              ? names.get(key)
-              : group === 'deviceId'
-                ? list[0].deviceName
-                : key;
-          const bins = detail ? grouped(list, (r) => r.sessionId) : new Map([[key, list]]);
-          return [...bins].map(([id, items]) => {
+      )}
+      <div className="af-scroll" ref={scroller} data-width={fit ? 'fit' : 'default'}>
+        <div
+          className="af-canvas"
+          style={
+            fit
+              ? undefined
+              : {
+                  width: `calc(var(--af-label) + 14px + ${Math.max(640, (span / 3600000) * 126)}px)`,
+                }
+          }
+        >
+          <div className="af-axis">
+            <small>时间 · UTC+8</small>
+            <div
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                drag.current = e.clientX;
+              }}
+              onPointerUp={(e) => {
+                const box = e.currentTarget.getBoundingClientRect();
+                const toTime = (x: number) =>
+                  Math.round(lo + span * Math.min(1, Math.max(0, (x - box.left) / box.width)));
+                if (drag.current !== undefined && Math.abs(e.clientX - drag.current) > 5) {
+                  const a = toTime(drag.current),
+                    b = toTime(e.clientX);
+                  if (Math.abs(a - b) >= 1000) setRange([Math.min(a, b), Math.max(a, b)]);
+                }
+                drag.current = undefined;
+              }}
+            >
+              {[lo, ...ticks, hi].map((at, i) => (
+                <small key={i} style={{ left: pos(at) }}>
+                  {at === hi && time(hi) === '00:00:00' ? '24:00' : stamp(at)}
+                </small>
+              ))}
+            </div>
+          </div>
+          {!detail && (
+            <div className="af-line af-concurrency">
+              <div title="同一项目的并发会话只计一次，混杂不计入并行">
+                <b>并行项目数</b>
+                <small>峰值 {peak}</small>
+              </div>
+              <div className="af-spark">
+                <svg aria-label="并行项目数曲线" viewBox="0 0 1000 100" preserveAspectRatio="none">
+                  <path
+                    d={'M0 100' + line + 'H1000Z'}
+                    fill="currentColor"
+                    fillOpacity=".15"
+                    stroke="none"
+                  />
+                  <path
+                    d={'M0 100' + line + 'H1000'}
+                    stroke="currentColor"
+                    fill="none"
+                    strokeWidth="1.5"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                </svg>
+                {counts.map((c) => (
+                  <span
+                    key={c.startMs}
+                    style={{
+                      left: pos(c.startMs),
+                      width: ((c.endMs - c.startMs) / span) * 100 + '%',
+                    }}
+                    title={
+                      time(c.startMs) +
+                      ' – ' +
+                      time(c.endMs) +
+                      ' · ' +
+                      c.ids.length +
+                      ' 个项目 · ' +
+                      c.ids.map((id) => names.get(id)).join(' / ')
+                    }
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+          {groups.map(({ key, id, items, child }) => {
+            const label =
+              group === 'projectId'
+                ? names.get(key)
+                : group === 'deviceId'
+                  ? items[0].deviceName
+                  : key;
             const first = items[0];
-            const blocks = detail
+            const blocks = child
               ? items.map((r) => ({ ...r, ids: [r.projectId], item: r }))
               : step
                 ? buckets(items, [lo, hi], step).map((s) => ({
@@ -180,19 +297,65 @@ export function Timeline({
                       })),
                   ].map((s) => ({ ...s, item: undefined }));
             return (
-              <div className="af-line" key={JSON.stringify([key, id])}>
-                <div title={detail ? first.title : label}>
-                  <b>{detail ? first.title || first.family : label}</b>
-                  {detail && (
+              <div
+                className={'af-line' + (child ? ' af-child' : '')}
+                key={JSON.stringify([key, id, child])}
+              >
+                <div title={child ? first.title : label}>
+                  {overview && !child ? (
+                    <button
+                      className="af-project"
+                      aria-expanded={expanded.includes(key)}
+                      onClick={() =>
+                        toggle((old) =>
+                          old.includes(key) ? old.filter((k) => k !== key) : [...old, key],
+                        )
+                      }
+                    >
+                      <i style={{ background: color(key) }} />
+                      <b>{label}</b>
+                      <span>{expanded.includes(key) ? '−' : '+'}</span>
+                    </button>
+                  ) : (
+                    <b>{child ? first.title || first.family : label}</b>
+                  )}
+                  {child ? (
                     <small>
-                      {group === 'all' ? first.deviceName : label} · {first.family}
+                      {first.header.bot
+                        ? 'Bot · ' + first.header.bot
+                        : group === 'all'
+                          ? first.deviceName
+                          : label}{' '}
+                      · {first.family}
                     </small>
+                  ) : (
+                    overview && (
+                      <small>
+                        {duration(summarize(items).coverage)} ·{' '}
+                        {new Set(items.map((r) => r.sessionId)).size} 会话
+                      </small>
+                    )
                   )}
                 </div>
-                <div className="af-rail" style={{ height: detail ? 44 : 68 }}>
+                <div
+                  className="af-rail"
+                  style={{ backgroundImage: grid, height: child ? 30 : overview ? 34 : 58 }}
+                >
                   {blocks.map((block, i) => {
                     const { startMs: a, endMs: b, ids, item } = block;
                     const coverage = 'coverage' in block ? block.coverage : undefined;
+                    const active = item
+                      ? [item]
+                      : items.filter(
+                          (r) =>
+                            ids.includes(r.projectId) &&
+                            (a === b
+                              ? r.startMs === a
+                              : r.startMs < b && (r.endMs > a || r.startMs >= a)),
+                        );
+                    const bots = [
+                      ...new Set(active.flatMap((r) => (r.header.bot ? [r.header.bot] : []))),
+                    ];
                     const title =
                       time(a) +
                       ' – ' +
@@ -207,12 +370,18 @@ export function Timeline({
                             '整段 ' + numTokens(item.tokensTotal),
                           ].join(' · ')
                         : ids.map((x) => names.get(x)).join(' + ')) +
+                      ' · ' +
+                      new Set(active.map((r) => r.sessionId)).size +
+                      ' 会话' +
+                      (bots.length ? ' · Bot ' + bots.join(' / ') : '') +
+                      ' · ' +
+                      [...new Set(active.map((r) => r.model))].join(' / ') +
                       (typeof coverage === 'number' ? ' · 活跃覆盖 ' + duration(coverage) : '');
                     const parts = ids.length > 3 ? [...ids.slice(0, 2), ''] : ids;
                     return (
                       <button
                         key={i}
-                        className={step ? 'af-bucket' : ''}
+                        className={step && !child ? 'af-bucket' : ''}
                         title={title}
                         aria-label={title}
                         style={{
@@ -228,15 +397,10 @@ export function Timeline({
                           else if (b - a >= 1000) setRange([a, b]);
                         }}
                         onClick={() => {
-                          const active = item
-                            ? [item]
-                            : items.filter(
-                                (r) =>
-                                  ids.includes(r.projectId) &&
-                                  (a === b
-                                    ? r.startMs === a
-                                    : r.startMs < b && (r.endMs > a || r.startMs >= a)),
-                              );
+                          if (item && overview) {
+                            open(item.sessionId);
+                            return;
+                          }
                           select({
                             lo: a,
                             hi: b,
@@ -245,7 +409,7 @@ export function Timeline({
                           });
                         }}
                       >
-                        {step ? (
+                        {step && !child ? (
                           <>
                             <span style={{ background: color(ids[0]) }}>
                               {(b - a) / span > 0.04 ? names.get(ids[0]) : ''}
@@ -260,7 +424,7 @@ export function Timeline({
                         ) : (
                           parts.map((x) => (
                             <span key={x} style={{ background: x ? color(x) : '#46556a' }}>
-                              {(b - a) / span > 0.055
+                              {!overview && (b - a) / span > 0.055
                                 ? x
                                   ? names.get(x)
                                   : '另 ' + (ids.length - 2) + ' 项'
@@ -274,8 +438,8 @@ export function Timeline({
                 </div>
               </div>
             );
-          });
-        })}
+          })}
+        </div>
       </div>
       <small className="af-hint">
         {hint ||
@@ -283,7 +447,9 @@ export function Timeline({
             ? '每格显示活跃最久的项目，+N 为其他项目数，底线表示活跃覆盖。点击查看全部，拖选刻度放大。'
             : detail
               ? '点击查看会话，双击打开回放'
-              : '拖选时间刻度放大 · 点击色块查看活动 · 上下分色表示项目并行')}
+              : overview
+                ? '点击项目名展开会话 · 拖选刻度放大 · 混杂不计入并行项目数'
+                : '拖选时间刻度放大 · 点击色块查看活动 · 上下分色表示项目并行')}
       </small>
     </div>
   );

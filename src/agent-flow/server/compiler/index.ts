@@ -1,5 +1,6 @@
 import { classify } from '../../shared/activity.js';
 import {
+  MIXED,
   cacheHitRate,
   midnight,
   sum,
@@ -173,7 +174,21 @@ export class ArchiveCompiler {
     public facts: Fact[],
     public edges: InteractionEdge[],
   ) {
-    this.rows = facts.flatMap((f) => f.slices.map((s) => ({ ...s, h: f.header })));
+    this.rows = facts.flatMap((f) =>
+      f.slices.map((s) => ({
+        ...s,
+        h: s.project
+          ? { ...f.header, projectId: s.project.projectId, projectName: s.project.projectName }
+          : f.header,
+      })),
+    );
+    const assigned = new Map(facts.map((f) => [f.header.sessionId, f]));
+    this.edges = edges.map((e) => {
+      const f = assigned.get(e.toSessionId);
+      if (!f?.header.projects) return e;
+      const at = f.slices.find((s) => s.startMs <= e.timestampMs && s.endMs > e.timestampMs);
+      return { ...e, projectId: at?.project?.projectId ?? f.header.projectId };
+    });
   }
   day(date: string, generatedAt: string): DailySnapshot {
     const a = this.rows.filter((r) => r.date === date),
@@ -185,7 +200,7 @@ export class ArchiveCompiler {
       generatedAt,
       metrics: {
         ...metrics(a),
-        projectCount: projectLanes.length,
+        projectCount: projectLanes.filter((l) => l.projectId !== MIXED).length,
         hourlyActiveMs: hourly(date, a),
         hourlyByDevice: Object.fromEntries(group(a, device).map(([k, v]) => [k, hourly(date, v)])),
       },
@@ -228,11 +243,7 @@ export class ArchiveCompiler {
           ...m,
           totalTokens,
           projectId,
-          category: ['unassigned-workspace', 'ephemeral-scratch'].includes(projectId)
-            ? 'general'
-            : h.projectName.startsWith('Bot · ')
-              ? 'bot'
-              : 'repo',
+          category: projectId === MIXED ? 'general' : 'repo',
           sessionDates: Object.fromEntries(
             group(a, session).map(([k, v]) => [k, unique(v.map((r) => r.date))]),
           ),
@@ -248,6 +259,7 @@ export class ArchiveCompiler {
           ),
           displayName: h.projectName,
           canonicalRepoKey:
+            a[0].project?.canonical ||
             this.facts.find((f) => f.header === h)!.canonical ||
             this.facts.find((f) => f.header === h)!.repo,
           isCrossDevice: deviceIds.length > 1,
@@ -263,7 +275,21 @@ export class ArchiveCompiler {
           activeDays: dailySeries.length,
           firstActiveDate: dailySeries[0].date,
           lastActiveDate: dailySeries.at(-1)!.date,
-          sessions: sessions(a),
+          sessions: group(a, session)
+            .map(([, rows]) => {
+              const h = rows[0].h;
+              if (!h.projects) return h;
+              const { tokens, activeAgentMs, turnCount, toolCallCount } = stats(rows);
+              return {
+                ...h,
+                tokens,
+                activeDurationMs: activeAgentMs,
+                turnCount,
+                toolCallCount,
+                startMs: Math.min(...rows.map((r) => r.startMs)),
+              };
+            })
+            .sort((a, b) => a.startMs - b.startMs),
           topFiles,
           interactionEdges: this.edges.filter((e) => e.projectId === projectId),
         };

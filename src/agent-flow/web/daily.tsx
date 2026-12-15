@@ -1,3 +1,4 @@
+import { MIXED } from '../shared/contracts.js';
 import { useState, useRef, Fragment } from 'react';
 import { midnight, type DailySnapshot, type InteractionEdge } from '../shared/contracts.js';
 import { Bar, State, useApp, useLoad, duration, pct, num, time, short } from './ui.js';
@@ -78,7 +79,9 @@ function Graph({
   const touches = (e: InteractionEdge, id: string) =>
     e.fromSessionId === id || e.toSessionId === id;
   const label = (e: InteractionEdge) => e.taskTitle || e.sharedFiles?.join(', ') || '协作交接';
-  const own = data.sessions.filter((h) => h.projectId === pid);
+  const lane = data.projectLanes.find((l) => l.projectId === pid);
+  const members = new Set(lane?.bursts.map((b) => b.sessionId));
+  const own = data.sessions.filter((h) => members.has(h.sessionId));
   const ids = new Set(own.map((h) => h.sessionId));
   const related = data.interactionEdges.filter(
     (e) => ids.has(e.fromSessionId) || ids.has(e.toSessionId),
@@ -92,7 +95,7 @@ function Graph({
   const rank = { coordinator: 0, coder: 1, reviewer: 2, standalone: 3 };
   for (const h of rows.sort((a, b) => rank[a.role] - rank[b.role])) {
     const k = [
-      h.projectId === pid ? '' : h.projectName,
+      members.has(h.sessionId) ? '' : h.projectName,
       short(h.deviceId),
       h.harness,
       h.role,
@@ -113,7 +116,7 @@ function Graph({
   return (
     <section id="graph">
       <div className="row">
-        <h3>L2　{own[0]?.projectName} · 会话协作</h3>
+        <h3>L2　{lane?.projectName} · 会话协作</h3>
         <small>实线 派发　┄ 虚线 文件交接 · {edges.length}</small>
         {selected && (
           <button className="primary" onClick={() => open(selected)}>
@@ -268,7 +271,7 @@ export function Daily({
     group: split
       ? ('deviceId' as const)
       : view.group === 'deviceId'
-        ? ('all' as const)
+        ? ('projectId' as const)
         : view.group,
   };
   return (
@@ -320,12 +323,20 @@ function Review({
     [selection, select] = useState<Selection>(),
     [drill, expand] = useState<Selection>(),
     [graph, pick] = useState('');
+  const [fit, setFit] = useState(() => localStorage.getItem('agent-flow.fit') !== 'false');
+  const [hideMixed, setHideMixed] = useState(
+    () =>
+      localStorage.getItem('agent-flow.hideMixed') === 'true' &&
+      !view.filters.projectId?.includes(MIXED),
+  );
   const chart = useRef<HTMLElement>(null);
   const start = midnight(data.date),
     end = start + 86400000;
   const all = activities(data),
     names = new Map(data.projectLanes.map((l) => [l.projectId, l.projectName]));
-  const filtered = all.filter((r) => matches(r, view.filters));
+  const filtered = all.filter(
+    (r) => (!hideMixed || r.projectId !== MIXED) && matches(r, view.filters),
+  );
   const auto: WindowMs = filtered.length
     ? [
         Math.max(start, filtered[0].startMs - 900000),
@@ -341,6 +352,7 @@ function Review({
   }
   function change(v: View) {
     clear();
+    if (v.filters.projectId?.includes(MIXED)) setHideMixed(false);
     update(v);
   }
   function zoom(r?: WindowMs) {
@@ -423,6 +435,33 @@ function Review({
             </select>
           )}
           <div className="spacer" />
+          <div className="tabs" role="group" aria-label="时间轴宽度">
+            {['默认宽度', '自适应'].map((name, i) => (
+              <button
+                key={name}
+                title={i ? '将整个时间窗口铺满可用宽度' : '每小时 126 像素，较长时间段可横向滚动'}
+                aria-pressed={fit === !!i}
+                onClick={() => {
+                  setFit(!!i);
+                  localStorage.setItem('agent-flow.fit', String(!!i));
+                }}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+          {names.has(MIXED) && (
+            <button
+              aria-pressed={hideMixed}
+              onClick={() => {
+                clear();
+                setHideMixed(!hideMixed);
+                localStorage.setItem('agent-flow.hideMixed', String(!hideMixed));
+              }}
+            >
+              {hideMixed ? '显示混杂' : '隐藏混杂'}
+            </button>
+          )}
           <button onClick={() => zoom()}>聚焦活动</button>
           <button onClick={() => zoom([start, end])}>全天</button>
           <button aria-label="缩小" disabled={hi - lo >= 86400000} onClick={() => scale(2)}>
@@ -448,6 +487,7 @@ function Review({
         )}
         {rows.length ? (
           <Timeline
+            fit={fit}
             rows={rows}
             names={names}
             range={[lo, hi]}
@@ -627,6 +667,7 @@ function Evidence({
                     <div>
                       <b>{r.title || r.family}</b>
                       <small>
+                        {r.header.bot && `Bot · ${r.header.bot} · `}
                         {r.deviceName} · {r.host} · {r.entry} · {r.family} · {r.role} ·{' '}
                         {[...new Set(items.map((x) => x.model))].join(' / ')}
                       </small>

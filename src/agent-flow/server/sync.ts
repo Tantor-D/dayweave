@@ -7,6 +7,7 @@ import {
   type InteractionEdge,
 } from '../shared/contracts.js';
 import { FileArchiveStore, agentFile, metaFile } from './store/index.js';
+import { attribute, projected, type Projections } from './compiler/attribution.js';
 import { ArchiveCompiler } from './compiler/index.js';
 import { distill, union, type Fact } from './compiler/facts.js';
 import { metadata, type Link } from './ingestion/metadata.js';
@@ -294,8 +295,34 @@ export class Sync {
     store.write('config/devices.json', devices);
     store.write('devices/index.json', devices);
     store.write('config/project-aliases.json', aliases);
-    if (!dirty.size && !changed.size && prev.dailyIndex.length) return;
-    const compiler = new ArchiveCompiler(facts, edges),
+    if (
+      !dirty.size &&
+      !changed.size &&
+      prev.dailyIndex.length &&
+      store.read('state/attributions.json', null)
+    )
+      return;
+    this.reindex(facts, edges, dirty, changed);
+  }
+  reindex(
+    facts = this.store.facts(),
+    edges = this.store.read<InteractionEdge[]>('state/edges.json', []),
+    dirty = new Set<string>(),
+    changed = new Set<string>(),
+    config = this.store.assignments(),
+  ) {
+    const store = this.store,
+      prev = store.bootstrap();
+    const before = store.read<Projections | null>('state/attributions.json', null);
+    const next = attribute(store, facts, edges, config);
+    for (const f of facts) {
+      const id = f.header.sessionId;
+      if (!before || JSON.stringify(before[id]) !== JSON.stringify(next[id])) {
+        changed.add(id);
+        for (const s of f.slices) dirty.add(s.date);
+      }
+    }
+    const compiler = new ArchiveCompiler(projected(facts, next), edges),
       daily = new Map(prev.dailyIndex.map((x) => [x.date, x])),
       now = new Date().toISOString();
     for (const date of [...dirty].sort()) {
@@ -336,5 +363,7 @@ export class Sync {
       if (!agents.details.some((x) => x.agentId === a.agentId)) store.remove(agentFile(a.agentId));
     for (const a of agents.details) store.write(agentFile(a.agentId), a);
     store.write('agents/index.json', agents.index);
+    store.write('state/attributions.json', next);
+    store.write('config/assignments.json', config);
   }
 }

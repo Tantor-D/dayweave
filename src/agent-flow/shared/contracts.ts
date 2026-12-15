@@ -66,7 +66,20 @@ export interface FileChange {
   deleted: number;
   timestampMs: number;
 }
+export const MIXED = 'mixed';
+export interface ProjectRef {
+  projectId: string;
+  projectName: string;
+  canonical: string;
+}
+export interface Assignments {
+  bots: Record<string, string>;
+  sessions: Record<string, string>;
+}
 export interface SessionHeader {
+  bot?: string;
+  originalBot?: string;
+  projects?: ProjectRef[];
   sessionId: string;
   deviceId: string;
   deviceName: string;
@@ -239,7 +252,7 @@ interface Counts {
   sessionCount: number;
 }
 export interface ProjectSummary extends Omit<Metrics, 'tokens'> {
-  category: 'repo' | 'bot' | 'general';
+  category: 'repo' | 'general';
   totalTokens: TokenBuckets;
   projectId: string;
   displayName: string;
@@ -313,6 +326,7 @@ export interface SyncState {
   sessionCount: number;
 }
 export interface Bootstrap {
+  assignments: Assignments;
   dailyIndex: { date: string; metrics: DailyIndexEntry }[];
   projectsIndex: ProjectSummary[];
   agentsIndex: { harnesses: AgentSummary[]; models: AgentSummary[] };

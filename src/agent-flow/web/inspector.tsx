@@ -1,3 +1,4 @@
+import { Assignment } from './bots.js';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import {
   cacheHitRate,
@@ -246,7 +247,17 @@ export function Inspector({
       <h2>{h.title || id}</h2>
       <div className="row">
         <Device id={h.deviceId} />
-        <button onClick={() => project(h.projectId)}>{h.projectName}</button>
+        {h.bot && (
+          <em>
+            Bot · {h.bot}
+            {h.originalBot !== h.bot && '（原 ' + h.originalBot + '）'}
+          </em>
+        )}
+        {(h.projects ?? [h]).map((p) => (
+          <button key={p.projectId} onClick={() => project(p.projectId)}>
+            {p.projectName}
+          </button>
+        ))}
         <em>
           {h.harness} · {h.role}
         </em>
@@ -255,6 +266,7 @@ export function Inspector({
           {h.cwd} {h.worktreeName} {h.gitBranch}
         </code>
       </div>
+      <Assignment header={h} />
       <div className="banner">
         <div className="metrics">
           <span>

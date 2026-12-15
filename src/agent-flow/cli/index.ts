@@ -10,6 +10,7 @@ import { BundleTransport } from '../server/ingestion/bundle.js';
 const [op, arg, file] = process.argv.slice(2);
 const dataDir = resolve(process.env.WORKBENCH_DATA_DIR ?? 'data');
 if (
+  op === 'reindex' ||
   (op === 'migrate' && arg) ||
   (op === 'sync' && (!arg || arg === '--force')) ||
   (op === 'export' && file) ||
@@ -22,8 +23,13 @@ if (
   try {
     const sync = new Sync(new FileArchiveStore(join(dataDir, 'agent-flow')));
     const bundle = new BundleTransport(sync);
-    if (op === 'migrate') console.log(migrate(resolve(arg), dataDir));
-    else if (op === 'export') {
+    if (op === 'migrate' || op === 'reindex') {
+      if (op === 'migrate') console.log(migrate(resolve(arg), dataDir));
+      const facts = sync.store.facts();
+      const dates = new Set(facts.flatMap((f) => f.slices.map((s) => s.date)));
+      sync.reindex(facts, undefined, dates);
+      console.log('已重建归属索引', sync.store.bootstrap().projectsIndex.length);
+    } else if (op === 'export') {
       await pipeline(bundle.export(arg), createWriteStream(file, { mode: 0o600, flags: 'wx' }));
     } else if (op === 'import') console.log(await bundle.import(createReadStream(arg)));
     else console.log(await sync.run({ force: arg === '--force' }));
@@ -32,5 +38,5 @@ if (
   }
 } else
   throw Error(
-    'npm run agent-flow -- migrate DIR | sync [--force] | export DEVICE FILE.json.zst | import FILE.json.zst',
+    'npm run agent-flow -- migrate DIR | reindex | sync [--force] | export DEVICE FILE.json.zst | import FILE.json.zst',
   );

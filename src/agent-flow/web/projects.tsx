@@ -1,3 +1,5 @@
+import { Bots } from './bots.js';
+import { MIXED } from '../shared/contracts.js';
 import { useState, useEffect } from 'react';
 import { FolderGit2, GitMerge, Clock3, Database, Monitor, GitBranch, ArrowLeft } from './icons.js';
 import { cacheHitRate, sum, type ProjectDetail, type AgentDetail } from '../shared/contracts.js';
@@ -28,15 +30,43 @@ const columns = (s: string) => (
     </tr>
   </thead>
 );
-export function Projects() {
+export function Projects({ category, change }: { category: number; change: (n: number) => void }) {
+  const { b } = useApp();
+  const general = b.projectsIndex.find((p) => p.projectId === MIXED);
+  return (
+    <>
+      <div className="row heading">
+        <h2>项目总览</h2>
+        <Tabs items={['项目', 'Bots', '混杂']} selected={category} on={change} />
+        <div className="spacer" />
+        <small>
+          {category === 0
+            ? '已识别的项目及关联会话'
+            : category === 1
+              ? '包含 Bot 直接会话与明确派发的子会话'
+              : '未能可靠定位项目的活动，可在回放中调整归属'}
+        </small>
+      </div>
+      {category === 1 ? (
+        <Bots />
+      ) : category === 2 ? (
+        general ? (
+          <Detail id={MIXED} embedded />
+        ) : (
+          <p>当前没有混杂会话。</p>
+        )
+      ) : (
+        <ProjectList />
+      )}
+    </>
+  );
+}
+function ProjectList() {
   const { b, split, project, merge } = useApp(),
-    [cat, category] = useState(0),
     [q, set] = useState(''),
     [sort, order] = useState(0);
-  const groups = ['repo', '', 'bot', 'general'].map((c) =>
-    b.projectsIndex.filter((p) => !c || p.category === c),
-  );
-  const list = groups[cat]
+  const list = b.projectsIndex
+    .filter((p) => p.category === 'repo')
     .filter((p) =>
       [p.displayName, ...p.deviceLocations.flatMap((l) => l.paths)]
         .join(' ')
@@ -64,7 +94,6 @@ export function Projects() {
   return (
     <>
       <div className="row heading">
-        <h2>项目总览</h2>
         <small>{list.length} 个项目</small>
         <div className="spacer" />
         <code>
@@ -132,13 +161,6 @@ export function Projects() {
       </div>
       <section>
         <div className="row">
-          <Tabs
-            items={['代码项目', '全部', 'Orca Bots', '全局/临时'].map(
-              (s, i) => s + ' ' + groups[i].length,
-            )}
-            selected={cat}
-            on={category}
-          />
           <div className="spacer" />
           <input
             type="search"
@@ -208,7 +230,7 @@ export function Projects() {
     </>
   );
 }
-export function Detail({ id }: { id: string }) {
+export function Detail({ id, embedded = false }: { id: string; embedded?: boolean }) {
   const { b, scope, project, day, split } = useApp(),
     { data: p, error } = useLoad<ProjectDetail>('projects/' + encode(id) + scope);
   const [date, set] = useState(''),
@@ -229,11 +251,16 @@ export function Detail({ id }: { id: string }) {
   return (
     <>
       <div className="row heading">
-        <button onClick={() => project('')}>
-          <ArrowLeft />
-          返回项目总览
-        </button>
+        {!embedded && (
+          <button onClick={() => project('')}>
+            <ArrowLeft />
+            返回项目总览
+          </button>
+        )}
         <h2>{p.displayName}</h2>
+        {[...new Set(p.sessions.flatMap((h) => (h.bot ? [h.bot] : [])))].map((name) => (
+          <em key={name}>Bot · {name}</em>
+        ))}
       </div>
       {p.deviceLocations.map((l) => (
         <details key={l.deviceId}>

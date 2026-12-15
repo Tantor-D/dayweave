@@ -117,3 +117,23 @@ test('schedule clips activity to Shanghai hours and preserves point events', asy
     ['09:00–09:15 · 项目', '09:20 · 项目'],
   );
 });
+
+test('mixed activity cannot create project concurrency, even with overlapping sessions', () => {
+  const result = summarize([
+    row('mixed', 0, 50),
+    row('A', 10, 35),
+    row('A', 15, 32),
+    row('B', 30, 40),
+  ]);
+  assert.equal(result.parallel, 5);
+  assert.equal(result.coverage, 50);
+});
+test('suggestions are separate from confirmed Bot identities', async () => {
+  const { suggestions, botName } = await import('../src/agent-flow/shared/bots.ts');
+  assert.deepEqual(suggestions(['bot-2', 'bot', 'bot-3', 'unrelated']), [
+    { from: 'bot-2', to: 'bot' },
+    { from: 'bot-3', to: 'bot' },
+  ]);
+  assert.equal(botName('bot-2', {}), 'bot-2');
+  assert.equal(botName('bot-2', { 'bot-2': 'bot', bot: 'new' }), 'new');
+});
