@@ -2,15 +2,20 @@ import { MIXED } from '../shared/contracts.js';
 import { useRef, useState, useEffect } from 'react';
 import {
   buckets,
+  shortProjects,
+  workSpans,
   grouped,
   segments,
   summarize,
+  timelineScale,
   type Activity,
+  type Segment,
   type Group,
   type WindowMs,
 } from '../shared/activity.js';
 import { duration, time, pct } from './ui.js';
-import { color } from '../shared/color.js';
+import { dailyColors } from './daily-colors.js';
+const SHORT = '@short-projects';
 export function Distribution({
   rows,
   names,
@@ -21,6 +26,7 @@ export function Distribution({
   focus: (id: string) => void;
 }) {
   const { projects, total, coverage, parallel } = summarize(rows);
+  const { color } = dailyColors(names.keys());
   let offset = 0;
   return (
     <section className="af-distribution">
@@ -28,7 +34,7 @@ export function Distribution({
         <h3>项目时间分布</h3>
         <div className="af-ring">
           <svg viewBox="0 0 100 100" aria-label="各项目活跃时长占比">
-            <circle cx="50" cy="50" r="42" fill="none" stroke="#edf1f6" strokeWidth="12" />
+            <circle cx="50" cy="50" r="42" fill="none" stroke="var(--soft)" strokeWidth="12" />
             {projects.map(([id, ms]) => {
               const size = (100 * ms) / (total || 1),
                 start = offset;
@@ -88,7 +94,9 @@ export type Selection = {
   label: string;
 };
 type Props = {
+  work: boolean;
   fit: boolean;
+  dayRows: Activity[];
   rows: Activity[];
   group: Group;
   step: number;
@@ -100,7 +108,9 @@ type Props = {
   open: (s: string) => void;
 };
 export function Timeline({
+  work,
   fit,
+  dayRows,
   rows,
   group,
   step,
@@ -119,22 +129,10 @@ export function Timeline({
   useEffect(() => {
     if (scroller.current) scroller.current.scrollLeft = 0;
   }, [lo, hi, fit]);
-  const pos = (t: number) => (100 * (t - lo)) / span + '%';
-  const stamp = (n: number) => time(n).slice(0, span < 600000 ? 8 : 5);
-  const ticks: number[] = [];
-  if (step && span / step >= 3 && span / step <= 16) {
-    const tickStep = step * Math.ceil(span / step / 8);
-    for (let at = Math.ceil(lo / tickStep) * tickStep; at < hi; at += tickStep)
-      if (at - lo > span * 0.09 && hi - at > span * 0.09) ticks.push(at);
-  } else {
-    const count =
-      !fit && span >= 8 * 3600000
-        ? Math.min(24, Math.floor(span / 3600000))
-        : span < 600000
-          ? 6
-          : 8;
-    for (let i = 1; i < count; i++) ticks.push(lo + (span * i) / count);
-  }
+  const { fraction, timeAt, ticks, compressed } = timelineScale([lo, hi], fit, dayRows);
+  const pos = (t: number) => 100 * fraction(t) + '%';
+  const width = (a: number, b: number) => 100 * (fraction(b) - fraction(a)) + '%';
+  const endLabel = time(hi) === '00:00:00' ? '24:00:00' : time(hi);
   const grid = ticks.length
     ? 'linear-gradient(90deg, ' +
       ticks
@@ -145,14 +143,19 @@ export function Timeline({
         .join(',') +
       ')'
     : 'none';
-  const lines = [...grouped(rows, (r) => (group === 'all' ? '全部项目' : r[group]))].sort(
-    ([a], [b]) => Number(a === MIXED) - Number(b === MIXED),
-  );
+  const { color, projectColors } = dailyColors(names.keys());
+  const short = work ? shortProjects(dayRows) : new Set<string>();
+  const order = (id: string) => (id === MIXED ? 2 : id === SHORT ? 1 : 0);
+  const lines = [
+    ...grouped(rows, (r) =>
+      short.has(r.projectId) ? SHORT : group === 'all' ? '全部项目' : r[group],
+    ),
+  ].sort(([a], [b]) => order(a) - order(b));
   const overview = group === 'projectId' && !detail;
   const counts = segments(rows.filter((r) => r.projectId !== MIXED));
   const peak = counts.reduce((n, s) => Math.max(n, s.ids.length), 0);
   const summary = summarize(rows);
-  const x = (t: number) => (1000 * (t - lo)) / span;
+  const x = (t: number) => 1000 * fraction(t);
   const line = counts
     .map(
       (s, i) =>
@@ -203,8 +206,9 @@ export function Timeline({
           }
         >
           <div className="af-axis">
-            <small>时间 · UTC+8</small>
+            <small>时间 · UTC+8{compressed && ' · 早段压缩'}</small>
             <div
+              title={time(lo) + ' – ' + endLabel + (compressed ? '（09:00 前已压缩）' : '')}
               onPointerDown={(e) => {
                 e.currentTarget.setPointerCapture(e.pointerId);
                 drag.current = e.clientX;
@@ -212,7 +216,7 @@ export function Timeline({
               onPointerUp={(e) => {
                 const box = e.currentTarget.getBoundingClientRect();
                 const toTime = (x: number) =>
-                  Math.round(lo + span * Math.min(1, Math.max(0, (x - box.left) / box.width)));
+                  timeAt(Math.min(1, Math.max(0, (x - box.left) / box.width)));
                 if (drag.current !== undefined && Math.abs(e.clientX - drag.current) > 5) {
                   const a = toTime(drag.current),
                     b = toTime(e.clientX);
@@ -221,9 +225,10 @@ export function Timeline({
                 drag.current = undefined;
               }}
             >
-              {[lo, ...ticks, hi].map((at, i) => (
-                <small key={i} style={{ left: pos(at) }}>
-                  {at === hi && time(hi) === '00:00:00' ? '24:00' : stamp(at)}
+              {!ticks.length && <span>窗口时长 {duration(span)}</span>}
+              {ticks.map((at) => (
+                <small key={at} style={{ left: `clamp(2.5ch, ${pos(at)}, 100% - 2.5ch)` }}>
+                  {(at === hi ? endLabel : time(at)).slice(0, 5)}
                 </small>
               ))}
             </div>
@@ -234,7 +239,7 @@ export function Timeline({
                 <b>并行项目数</b>
                 <small>峰值 {peak}</small>
               </div>
-              <div className="af-spark">
+              <div className="af-spark" style={{ backgroundImage: grid }}>
                 <svg aria-label="并行项目数曲线" viewBox="0 0 1000 100" preserveAspectRatio="none">
                   <path
                     d={'M0 100' + line + 'H1000Z'}
@@ -255,7 +260,7 @@ export function Timeline({
                     key={c.startMs}
                     style={{
                       left: pos(c.startMs),
-                      width: ((c.endMs - c.startMs) / span) * 100 + '%',
+                      width: width(c.startMs, c.endMs),
                     }}
                     title={
                       time(c.startMs) +
@@ -272,30 +277,48 @@ export function Timeline({
             </div>
           )}
           {groups.map(({ key, id, items, child }) => {
-            const label =
-              group === 'projectId'
-                ? names.get(key)
-                : group === 'deviceId'
-                  ? items[0].deviceName
-                  : key;
+            const compact = work && key === SHORT && !child;
+            const shortIds = compact ? [...new Set(items.map((r) => r.projectId))] : [];
+            const label = compact
+              ? '短项目'
+              : child && key === SHORT
+                ? names.get(items[0].projectId)
+                : group === 'projectId'
+                  ? names.get(key)
+                  : group === 'deviceId'
+                    ? items[0].deviceName
+                    : key;
             const first = items[0];
-            const blocks = child
+            const spans = work && !child ? workSpans(items) : undefined;
+            const tracks = spans?.reduce((n, s) => Math.max(n, s.track + 1), 1) ?? 1;
+            const blocks: (Segment & {
+              item?: Activity;
+              sources?: Activity[];
+              track?: number;
+              coverage?: number;
+            })[] = child
               ? items.map((r) => ({ ...r, ids: [r.projectId], item: r }))
-              : step
-                ? buckets(items, [lo, hi], step).map((s) => ({
+              : spans
+                ? spans.map((s) => ({
                     ...s,
                     item: undefined,
+                    coverage: summarize(s.sources).coverage,
                   }))
-                : [
-                    ...segments(items),
-                    ...items
-                      .filter((r) => r.durationMs === 0)
-                      .map((r) => ({
-                        startMs: r.startMs,
-                        endMs: r.endMs,
-                        ids: [r.projectId],
-                      })),
-                  ].map((s) => ({ ...s, item: undefined }));
+                : step
+                  ? buckets(items, [lo, hi], step).map((s) => ({
+                      ...s,
+                      item: undefined,
+                    }))
+                  : [
+                      ...segments(items),
+                      ...items
+                        .filter((r) => r.durationMs === 0)
+                        .map((r) => ({
+                          startMs: r.startMs,
+                          endMs: r.endMs,
+                          ids: [r.projectId],
+                        })),
+                    ].map((s) => ({ ...s, item: undefined }));
             return (
               <div
                 className={'af-line' + (child ? ' af-child' : '')}
@@ -312,14 +335,29 @@ export function Timeline({
                         )
                       }
                     >
-                      <i style={{ background: color(key) }} />
-                      <b>{label}</b>
+                      {!compact && <i style={{ background: color(key) }} />}
+                      <b>
+                        {label}
+                        {compact && ' · ' + shortIds.length + ' 项'}
+                      </b>
                       <span>{expanded.includes(key) ? '−' : '+'}</span>
                     </button>
                   ) : (
                     <b>{child ? first.title || first.family : label}</b>
                   )}
-                  {child ? (
+                  {compact ? (
+                    <small
+                      className="af-short-names"
+                      title={shortIds.map((id) => names.get(id)).join(' / ')}
+                    >
+                      {shortIds.map((id) => (
+                        <span key={id}>
+                          <i style={{ background: color(id) }} />
+                          {names.get(id)}
+                        </span>
+                      ))}
+                    </small>
+                  ) : child ? (
                     <small>
                       {first.header.bot
                         ? 'Bot · ' + first.header.bot
@@ -339,20 +377,25 @@ export function Timeline({
                 </div>
                 <div
                   className="af-rail"
-                  style={{ backgroundImage: grid, height: child ? 30 : overview ? 34 : 58 }}
+                  style={{
+                    backgroundImage: grid,
+                    height: child ? 30 : overview ? Math.max(34, tracks * 12) : 58,
+                  }}
                 >
                   {blocks.map((block, i) => {
                     const { startMs: a, endMs: b, ids, item } = block;
-                    const coverage = 'coverage' in block ? block.coverage : undefined;
+                    const coverage = block.coverage;
                     const active = item
                       ? [item]
-                      : items.filter(
-                          (r) =>
-                            ids.includes(r.projectId) &&
-                            (a === b
-                              ? r.startMs === a
-                              : r.startMs < b && (r.endMs > a || r.startMs >= a)),
-                        );
+                      : block.sources
+                        ? block.sources
+                        : items.filter(
+                            (r) =>
+                              ids.includes(r.projectId) &&
+                              (a === b
+                                ? r.startMs === a
+                                : r.startMs < b && (r.endMs > a || r.startMs >= a)),
+                          );
                     const bots = [
                       ...new Set(active.flatMap((r) => (r.header.bot ? [r.header.bot] : []))),
                     ];
@@ -385,8 +428,14 @@ export function Timeline({
                         title={title}
                         aria-label={title}
                         style={{
+                          ...(block.track !== undefined && tracks > 1
+                            ? {
+                                top: (100 * block.track) / tracks + '%',
+                                height: 100 / tracks + '%',
+                              }
+                            : {}),
                           left: pos(a),
-                          width: (100 * (b - a)) / span + '%',
+                          width: width(a, b),
                         }}
                         onFocus={() => describe(title)}
                         onBlur={() => describe('')}
@@ -405,13 +454,13 @@ export function Timeline({
                             lo: a,
                             hi: b,
                             rows: active,
-                            label: label || key,
+                            label: (compact ? names.get(ids[0]) : label) || key,
                           });
                         }}
                       >
                         {step && !child ? (
                           <>
-                            <span style={{ background: color(ids[0]) }}>
+                            <span style={projectColors(ids[0])}>
                               {(b - a) / span > 0.04 ? names.get(ids[0]) : ''}
                               {ids.length > 1 && <small>+{ids.length - 1}</small>}
                             </span>
@@ -423,7 +472,7 @@ export function Timeline({
                           </>
                         ) : (
                           parts.map((x) => (
-                            <span key={x} style={{ background: x ? color(x) : '#46556a' }}>
+                            <span key={x} style={x ? projectColors(x) : { background: '#46556a' }}>
                               {!overview && (b - a) / span > 0.055
                                 ? x
                                   ? names.get(x)
@@ -443,13 +492,15 @@ export function Timeline({
       </div>
       <small className="af-hint">
         {hint ||
-          (step
-            ? '每格显示活跃最久的项目，+N 为其他项目数，底线表示活跃覆盖。点击查看全部，拖选刻度放大。'
-            : detail
-              ? '点击查看会话，双击打开回放'
-              : overview
-                ? '点击项目名展开会话 · 拖选刻度放大 · 混杂不计入并行项目数'
-                : '拖选时间刻度放大 · 点击色块查看活动 · 上下分色表示项目并行')}
+          (work
+            ? '同一项目间隔 ≤ 5 分钟连成一段，空隙不计入活跃时长 · 全天活跃不足 10 分钟的项目合并分色 · 点击名称展开会话'
+            : step
+              ? '每格显示活跃最久的项目，+N 为其他项目数，底线表示活跃覆盖。点击查看全部，拖选刻度放大。'
+              : detail
+                ? '点击查看会话，双击打开回放'
+                : overview
+                  ? '点击项目名展开会话 · 拖选刻度放大 · 混杂不计入并行项目数'
+                  : '拖选时间刻度放大 · 点击色块查看活动 · 上下分色表示项目并行')}
       </small>
     </div>
   );

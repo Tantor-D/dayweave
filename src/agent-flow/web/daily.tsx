@@ -11,7 +11,7 @@ import {
   type Group,
   type WindowMs,
 } from '../shared/activity.js';
-import { Controls, groups, type View } from './activity-controls.js';
+import { Controls, groups, WORK_SPANS, type View } from './activity-controls.js';
 import { Distribution, Timeline, type Selection } from './activity-charts.js';
 import './daily.css';
 function Calendar() {
@@ -366,13 +366,16 @@ function Review({
     zoom([a, a + width]);
   }
   const detail = !!drill || view.detail;
-  const step = detail
-    ? 0
-    : view.minutes === -1
-      ? rows.length > 36 && hi - lo >= 120000
-        ? [1, 5, 15, 30, 60, 120].find((n) => hi - lo <= n * 60000 * 18) || 120
-        : 0
-      : view.minutes;
+  const minutes = view.minutes === WORK_SPANS && view.group !== 'projectId' ? 0 : view.minutes;
+  const work = !detail && minutes === WORK_SPANS;
+  const step =
+    detail || work
+      ? 0
+      : minutes === -1
+        ? rows.length > 36 && hi - lo >= 120000
+          ? [1, 5, 15, 30, 60, 120].find((n) => hi - lo <= n * 60000 * 18) || 120
+          : 0
+        : minutes;
   const active = selection?.rows || rows;
   const ids = new Set(active.map((r) => r.sessionId));
   const from = selection?.lo ?? lo,
@@ -422,9 +425,10 @@ function Review({
           {!detail && (
             <select
               aria-label="时间粒度"
-              value={view.minutes}
+              value={minutes}
               onChange={(e) => change({ ...view, minutes: Number(e.target.value) })}
             >
+              {view.group === 'projectId' && <option value={WORK_SPANS}>工作跨度</option>}
               <option value={-1}>自动 · {step ? step + ' 分钟' : '精确'}</option>
               <option value={0}>精确时段</option>
               {[5, 15, 30, 60].map((m) => (
@@ -488,6 +492,8 @@ function Review({
         {rows.length ? (
           <Timeline
             fit={fit}
+            work={work}
+            dayRows={filtered}
             rows={rows}
             names={names}
             range={[lo, hi]}

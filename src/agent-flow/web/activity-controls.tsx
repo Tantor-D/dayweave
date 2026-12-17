@@ -14,11 +14,12 @@ export type View = {
   detail: boolean;
   minutes: number;
 };
+export const WORK_SPANS = -2;
 export const initial: View = {
   filters: {},
   group: 'projectId',
   detail: false,
-  minutes: 0,
+  minutes: WORK_SPANS,
 };
 export const groups: Record<Group, string> = {
   all: '合并一条',

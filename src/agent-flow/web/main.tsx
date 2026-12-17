@@ -279,7 +279,14 @@ export default function AgentReview({ initialDate }: { initialDate: string }) {
     [busy, working] = useState(false),
     [notice, tell] = useState('');
   const scope = '?rev=' + rev + ids.map((id) => '&deviceId=' + encode(id)).join('');
-  const { data: b, error } = useLoad<Bootstrap>('bootstrap' + scope);
+  const { data: archive, error } = useLoad<Bootstrap>('bootstrap' + scope);
+  const b = archive && {
+    ...archive,
+    devices: archive.devices.map((d) => ({
+      ...d,
+      color: `hsl(from ${d.color} h 96% 52%)`,
+    })),
+  };
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (

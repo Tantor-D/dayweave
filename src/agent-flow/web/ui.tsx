@@ -65,20 +65,20 @@ export const buckets = [
   'outputVisible',
 ] as const;
 export const labels = ['输入', '缓存读取', '缓存写入', '推理', '可见输出'];
-export const colors = ['#2563EB', '#55b8ac', '#e5a43d', '#9064d3', '#4596d5'];
+export const colors = ['#3565ff', '#00c6a0', '#ffac16', '#914aff', '#ff477e'];
 export const summary = (t: TokenBuckets) =>
   buckets.map((k, i) => labels[i] + ' ' + t[k].toLocaleString()).join(' · ');
 const harnessColors: Record<string, string> = {
-  orca: '#07816f',
-  'codex-cli': '#3869c5',
-  'codex-desktop': '#ac5b20',
-  claude: '#8155bb',
-  tclaude: '#ba4266',
-  'deepseek-harness': '#207e9f',
-  'antigravity-cli': '#40668e',
-  'antigravity-ide': '#875037',
-  workbuddy: '#6e54a8',
-  codebuddy: '#497321',
+  orca: '#00bd98',
+  'codex-cli': '#3565ff',
+  'codex-desktop': '#ff821c',
+  claude: '#914aff',
+  tclaude: '#ff3779',
+  'deepseek-harness': '#00ace6',
+  'antigravity-cli': '#5153ff',
+  'antigravity-ide': '#ff5143',
+  workbuddy: '#cf3cec',
+  codebuddy: '#74c51a',
 };
 export const harnessColor = (s: string) => harnessColors[s] || '#475569';
 export const entries = Object.entries;

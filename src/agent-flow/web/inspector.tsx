@@ -152,9 +152,9 @@ function tooltip(s: Span) {
   ].join(' · ');
 }
 function color(s: Span) {
-  if (s.track === 'model') return '#7C5CC4';
-  if (s.track === 'tool') return s.kind === 'subagent_spawn' ? '#0EA5E9' : '#E8832A';
-  return ['context_fill', 'tool_return'].includes(s.kind) ? '#5AD8A6' : '#5B8FF9';
+  if (s.track === 'model') return '#914aff';
+  if (s.track === 'tool') return s.kind === 'subagent_spawn' ? '#00ace6' : '#ff821c';
+  return ['context_fill', 'tool_return'].includes(s.kind) ? '#00c6a0' : '#3565ff';
 }
 export function Inspector({
   id,

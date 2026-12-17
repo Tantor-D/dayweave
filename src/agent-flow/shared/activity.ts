@@ -1,4 +1,4 @@
-import { MIXED } from './contracts.js';
+import { dateOf, midnight, MIXED } from './contracts.js';
 import type { Harness, SessionHeader, DailySnapshot, ActiveBurst } from './contracts.js';
 
 const sources: Record<Harness, [string, string, string]> = {
@@ -47,6 +47,34 @@ export type Activity = ActiveBurst & {
   family: string;
 };
 export type WindowMs = [number, number];
+// Anchor the ruler to the local clock, independently of selection and aggregation.
+export function timelineTicks([lo, hi]: WindowMs, fit: boolean) {
+  const start = midnight(dateOf(lo));
+  const minutes = [15, 30, 60, 120].find((m) => hi - lo <= 10 * m * 60000) ?? 180;
+  const step = (fit ? minutes : Math.min(minutes, 60)) * 60000;
+  const ticks: number[] = [];
+  for (let t = start + Math.ceil((lo - start) / step) * step; t <= hi; t += step) ticks.push(t);
+  return ticks;
+}
+export function timelineScale([lo, hi]: WindowMs, fit: boolean, rows: Activity[]) {
+  const hour = 3600000;
+  const start = midnight(dateOf(lo));
+  const nine = start + 9 * hour;
+  const compressed =
+    fit && lo < nine && hi > nine && summarize(clip(rows, [start, nine])).coverage < hour;
+  const split = compressed ? nine : lo;
+  const early = (split - lo) / 9;
+  const width = early + (hi - split);
+  const fraction = (t: number) => (t < split ? (t - lo) / 9 : early + (t - split)) / width;
+  const timeAt = (ratio: number) => {
+    const offset = ratio * width;
+    return Math.round(offset < early ? lo + offset * 9 : split + (offset - early));
+  };
+  const ticks = timelineTicks([split, hi], fit);
+  if (compressed && ticks[0] !== split) ticks.unshift(split);
+  return { fraction, timeAt, ticks, compressed };
+}
+
 export function activities(day: DailySnapshot): Activity[] {
   const sessions = new Map(day.sessions.map((h) => [h.sessionId, h]));
   return day.projectLanes
@@ -165,4 +193,37 @@ export function buckets(rows: Activity[], [lo, hi]: WindowMs, step: number) {
       });
   }
   return result;
+}
+
+export function shortProjects(dayRows: Activity[]) {
+  const ids = summarize(dayRows)
+    .projects.filter(([id, ms]) => id !== MIXED && ms < 10 * 60000)
+    .map(([id]) => id);
+  return new Set(ids.length > 1 ? ids : []);
+}
+
+// Connect nearby activity for display only. Keep each project's original rows for selection.
+export function workSpans(rows: Activity[]) {
+  const spans = [...grouped(rows, (r) => r.projectId)]
+    .flatMap(([id, items]) => {
+      const result: (Segment & { sources: Activity[]; track: number })[] = [];
+      for (const r of items.sort((a, b) => a.startMs - b.startMs)) {
+        const last = result.at(-1);
+        if (last && r.startMs - last.endMs <= 5 * 60000) {
+          last.endMs = Math.max(last.endMs, r.endMs);
+          last.sources.push(r);
+        } else {
+          result.push({ startMs: r.startMs, endMs: r.endMs, ids: [id], sources: [r], track: 0 });
+        }
+      }
+      return result;
+    })
+    .sort((a, b) => a.startMs - b.startMs);
+  const ends: number[] = [];
+  for (const span of spans) {
+    const free = ends.findIndex((end) => end < span.startMs);
+    span.track = free < 0 ? ends.length : free;
+    ends[span.track] = span.endMs;
+  }
+  return spans;
 }
