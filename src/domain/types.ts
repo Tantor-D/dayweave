@@ -99,6 +99,9 @@ export interface Proposal {
   error?: string;
   restoreOf?: string;
 }
+export type ProposalSummary = Pick<Proposal, 'id' | 'summary' | 'source' | 'target' | 'status' | 'error'> & {
+  diff?: Pick<Proposal, 'before' | 'after'>;
+};
 export interface Change {
   id: string;
   target: Target;

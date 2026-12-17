@@ -121,6 +121,9 @@ test('web manual edits, AI confirmation, CLI confirmation and stale proposals sh
     payload: { requestId: 'tool-request' },
   });
   assert.equal(pending.json().status, 'pending_confirmation', pending.body);
+  const summaries = async () =>
+    (await app.inject({ url: '/api/proposals?view=summary', headers })).json();
+  assert.deepEqual((await summaries())[0].diff, { before: proposal.before, after: proposal.after });
   assert.equal((await read()).data.tasks.length, 0);
   const confirmed = await app.inject({
     method: 'POST',
@@ -129,6 +132,13 @@ test('web manual edits, AI confirmation, CLI confirmation and stale proposals sh
     payload: { requestId: 'confirm-request' },
   });
   assert.equal(confirmed.json().status, 'applied', confirmed.body);
+  const [summary] = await summaries();
+  assert.equal(summary.status, 'applied');
+  for (const key of ['before', 'after', 'diff', 'operations']) assert.ok(!(key in summary));
+  for (const path of ['', '/' + proposal.id]) {
+    const result = (await app.inject({ url: '/api/proposals' + path, headers })).json();
+    assert.deepEqual(path ? result : result[0], confirmed.json());
+  }
   assert.equal((await read()).data.tasks.length, 1);
   const stale = await preview(harness, '过期任务');
   const manual = await preview(headers, '手工任务');

@@ -218,9 +218,11 @@ export async function buildApp(options: AppOptions) {
     app.post('/api/preview', async (req) =>
       store.preview(previewSchema.parse(req.body) as PreviewInput, source(req)),
     );
-    app.get('/api/proposals', async () => store.proposals());
+    app.get<{ Querystring: { view?: string } }>('/api/proposals', async (req) =>
+      req.query.view === 'summary' ? store.proposalSummaries() : store.proposals(),
+    );
     app.get<{ Params: { id: string } }>('/api/proposals/:id', async (req) => {
-      const proposal = (await store.proposals()).find((p) => p.id === req.params.id);
+      const proposal = await store.proposal(req.params.id);
       if (!proposal) throw httpError('NOT_FOUND', '提案不存在', 404);
       return proposal;
     });

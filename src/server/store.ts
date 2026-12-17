@@ -1,3 +1,4 @@
+import { defaultRestPeriods } from '../domain/rest-periods.ts';
 import { defaultLiquidGlass } from '../domain/liquid-glass';
 import { defaultNeumorphism } from '../domain/neumorphism.ts';
 import { defaultStatistics } from '../domain/statistics.ts';
@@ -20,6 +21,7 @@ import type {
   Preferences,
   PreviewInput,
   Proposal,
+  ProposalSummary,
   Snapshot,
   Source,
   Target,
@@ -50,7 +52,7 @@ const defaults: Preferences = {
   hiddenTasks: [],
   hiddenStatuses: [],
   showArchived: false,
-  restPeriods: [],
+  restPeriods: defaultRestPeriods(),
   dayStart: 600,
   dayEnd: 1290,
   inheritParentTags: true,
@@ -498,6 +500,19 @@ export class Store {
       return structuredClone(proposal);
     });
   }
+  async proposal(id: string): Promise<Proposal | undefined> {
+    return this.exclusive(async () => structuredClone(this.proposalMap.get(id)));
+  }
+  async proposalSummaries(): Promise<ProposalSummary[]> {
+    return this.exclusive(async () =>
+      [...this.proposalMap.values()]
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        .map(({ id, summary, source, target, status, error, before, after }) => ({
+          id, summary, source, target, status, error,
+          diff: status === 'pending_confirmation' ? { before, after } : undefined,
+        })),
+    );
+  }
   async proposals(): Promise<Proposal[]> {
     return this.exclusive(async () =>
       [...this.proposalMap.values()]
@@ -886,7 +901,7 @@ function parsePreferences(value: Record<string, unknown>): Preferences {
     statistics: structuredClone(defaultStatistics),
     liquidGlass: { ...defaultLiquidGlass },
     neumorphism: { ...defaultNeumorphism },
-    restPeriods: [],
+    restPeriods: defaultRestPeriods(),
     dayStart: 0,
     dayEnd: 1440,
     inheritParentTags: true,

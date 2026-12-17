@@ -26,6 +26,7 @@ import type {
   Placement,
   Preferences,
   Proposal,
+  ProposalSummary,
   Snapshot,
   Target,
   Task,
@@ -1132,19 +1133,36 @@ export function SettingsPanel({
     </div>
   );
 }
+function ProposalDiff({ id }: { id: string }) {
+  const [detail, setDetail] = useState<Proposal>();
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let active = true;
+    void api<Proposal>(`/proposals/${id}`).then(
+      (value) => active && setDetail(value),
+      (e) => active && setError(e.message),
+    );
+    return () => {
+      active = false;
+    };
+  }, [id]);
+  if (!detail) return <p>{error || '正在读取差异…'}</p>;
+  return <DiffViewer before={detail.before} after={detail.after} />;
+}
+
 export function ProposalsPanel({
   proposals,
   refresh,
   notify,
 }: {
-  proposals: Proposal[];
+  proposals: ProposalSummary[];
   refresh: () => Promise<void>;
   notify: Notify;
 }) {
   const { controls: s } = useAppearance();
   const [open, setOpen] = useState<string>(),
     [busy, setBusy] = useState(false);
-  const act = async (p: Proposal, action: 'confirm' | 'reject' | 'submit') => {
+  const act = async (p: ProposalSummary, action: 'confirm' | 'reject' | 'submit') => {
     setBusy(true);
     try {
       const result = await api<Proposal>(`/proposals/${p.id}/${action}`, {
@@ -1189,9 +1207,11 @@ export function ProposalsPanel({
             </span>
           </button>
           {p.error && <p className={s.errorText}>{p.error}</p>}
-          {(open === p.id || p.status === 'pending_confirmation') && (
-            <DiffViewer before={p.before} after={p.after} />
-          )}
+          {p.diff ? (
+            <DiffViewer before={p.diff.before} after={p.diff.after} />
+          ) : open === p.id ? (
+            <ProposalDiff key={p.status} id={p.id} />
+          ) : null}
           <div className={s.buttonRow}>
             {p.status === 'pending_confirmation' && (
               <>

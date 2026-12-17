@@ -1,0 +1,39 @@
+/* A vertical quarter-hour has 14px, including both borders. */
+.compact[data-placement] {
+  container-type: inline-size;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 5px;
+  line-height: 12px;
+  z-index: 4;
+}
+
+.compact .title {
+  min-width: 0;
+  flex: 1;
+  line-height: 12px;
+}
+
+.compact .title strong {
+  font-size: 11px;
+}
+
+.compact .time {
+  margin-top: 0;
+}
+
+@container (width < 160px) {
+  .compact .time {
+    display: none;
+  }
+}
+
+.compact .handle {
+  height: 3px;
+}
+
+.compact .handle::after {
+  top: 1px;
+  height: 1px;
+}

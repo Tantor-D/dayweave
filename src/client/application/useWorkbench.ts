@@ -3,7 +3,7 @@ import type {
   Operation,
   Placement,
   Preferences,
-  Proposal,
+  ProposalSummary,
   Snapshot,
   Workspace,
 } from '../../domain/types';
@@ -44,7 +44,7 @@ export function useWorkbench() {
   }
   const [snapshot, setSnapshot] = useState<Snapshot<Workspace>>(),
     [preferences, setPreferences] = useState(initialPreferences),
-    [proposals, setProposals] = useState<Proposal[]>([]),
+    [proposals, setProposals] = useState<ProposalSummary[]>([]),
     [date, setDate] = useState(today()),
     [panel, setPanel] = useState<Panel>(),
     [selected, setSelected] = useState<string>(),
@@ -78,7 +78,10 @@ export function useWorkbench() {
   );
   const refresh = useCallback(async () => {
     try {
-      const [work, props] = await Promise.all([readWorkspace(), api<Proposal[]>('/proposals')]);
+      const [work, props] = await Promise.all([
+        readWorkspace(),
+        api<ProposalSummary[]>('/proposals?view=summary'),
+      ]);
       setSnapshot(work);
       setProposals(props);
       setConnected(true);

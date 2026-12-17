@@ -47,6 +47,17 @@ export const restPeriodsSchema = z
   )
   .refine((rules) => new Set(rules.map((rule) => rule.id)).size === rules.length, '时段 ID 重复');
 export type RestPeriod = z.infer<typeof restPeriodsSchema>[number];
+export function defaultRestPeriods(): RestPeriod[] {
+  return [
+    ['904eb8c1-d608-4e9e-8d42-e23abb448c3d', '午餐', '11:30', '12:00'],
+    ['9d66a149-0b74-4f1a-8d23-986d54f2a16e', '午休', '12:30', '14:00'],
+    ['6afbd3f8-6162-4764-82b4-a67e10289dd2', '晚间休息', '17:30', '19:00'],
+  ].map(([id, name, start, end]) => ({
+    id, name, hours: { start, end },
+    schedule: { kind: 'weekly', weekdays: [1, 2, 3, 4, 5, 6, 0], exceptions: [] },
+  }));
+}
+
 const minute = (clock: string) => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3));
 
 export function restBands(rules: RestPeriod[], date: string, dayStart: number, dayEnd: number) {

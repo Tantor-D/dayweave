@@ -24,6 +24,7 @@ import {
 } from './time';
 import { useAppearance } from './presentations/Appearance';
 import { ThemeCard } from './themes';
+import styles from './Timeline.module.css';
 import { type DragStart, type DragState } from './scheduleDrag';
 import { restBands, type RestPeriod } from '../domain/rest-periods';
 interface Props {
@@ -517,6 +518,8 @@ export function Timeline({
   }
   function renderSegment(seg: ReturnType<typeof segmentsFor>[number], size: number) {
     const { task, placement } = seg;
+    const compact = !horizontal && seg.end - seg.start <= 15;
+    const label = `${task.title} ${clockLabel(placement.startAt)} 至 ${clockLabel(placement.endAt)}`;
     const gutter = showAgents ? 17 : 0;
     const css: CSSProperties = horizontal
       ? {
@@ -537,8 +540,9 @@ export function Timeline({
         data-placement={placement.id}
         role="button"
         tabIndex={0}
-        aria-label={`${task.title} ${clockLabel(placement.startAt)} 至 ${clockLabel(placement.endAt)}`}
-        className={`${s.timeBlock} ${s.taskColor} ${task.status === 'done' ? s.done : ''} ${selectedId === task.id ? s.selected : ''} ${preview?.original?.id === placement.id ? s.dragging : ''}`}
+        aria-label={label}
+        title={compact ? label : undefined}
+        className={`${s.timeBlock} ${compact ? styles.compact : ''} ${s.taskColor} ${task.status === 'done' ? s.done : ''} ${selectedId === task.id ? s.selected : ''} ${preview?.original?.id === placement.id ? s.dragging : ''}`}
         style={
           { ...css, '--task-color': taskColor(task, tags) ?? 'var(--accent)' } as CSSProperties
         }
@@ -550,17 +554,17 @@ export function Timeline({
       >
         {seg.first && (
           <span
-            className={`${s.resizeHandle} ${s.startHandle}`}
+            className={`${s.resizeHandle} ${styles.handle} ${s.startHandle}`}
             title="调整开始时间"
             onPointerDown={(e) => onDrag(e, task, placement, 'start')}
           />
         )}
         <ThemeCard task={task}>
-          <div className={s.blockTitle}>
+          <div className={`${s.blockTitle} ${styles.title}`}>
             {task.status === 'done' && <Check size={12} />}
             <strong>{task.title}</strong>
           </div>
-          <span className={s.blockTime}>
+          <span className={`${s.blockTime} ${styles.time}`}>
             {!seg.first ? '← ' : ''}
             {clockLabel(placement.startAt)}–{clockLabel(placement.endAt)}
             {!seg.last ? ' →' : ''}
@@ -568,7 +572,7 @@ export function Timeline({
         </ThemeCard>
         {seg.last && (
           <span
-            className={`${s.resizeHandle} ${s.endHandle}`}
+            className={`${s.resizeHandle} ${styles.handle} ${s.endHandle}`}
             title="调整结束时间"
             onPointerDown={(e) => onDrag(e, task, placement, 'end')}
           />

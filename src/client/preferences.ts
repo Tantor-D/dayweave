@@ -1,3 +1,4 @@
+import { defaultRestPeriods } from '../domain/rest-periods.ts';
 import { defaultLiquidGlass } from '../domain/liquid-glass';
 import { defaultNeumorphism } from '../domain/neumorphism';
 import { api } from './api.ts';
@@ -13,7 +14,7 @@ function normalizePreferences(value: Preferences): Preferences {
     liquidGlass: { ...defaultLiquidGlass, ...value.liquidGlass },
     showUntimed: value.showUntimed ?? false,
     neumorphism: { ...defaultNeumorphism, ...value.neumorphism },
-    restPeriods: value.restPeriods ?? [],
+    restPeriods: value.restPeriods ?? defaultRestPeriods(),
     autoCompleteParents: value.autoCompleteParents ?? true,
     statistics: value.statistics ?? structuredClone(defaultStatistics),
   };
@@ -37,7 +38,7 @@ export const initialPreferences: Preferences = {
   hiddenTasks: [],
   hiddenStatuses: [],
   showArchived: false,
-  restPeriods: [],
+  restPeriods: defaultRestPeriods(),
   dayStart: 600,
   dayEnd: 1290,
   inheritParentTags: true,
